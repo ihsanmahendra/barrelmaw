@@ -59,6 +59,10 @@ func test_effect_spacing() -> void:
 		var spot := Vector2(rng.randf_range(0.0, 500.0), rng.randf_range(0.0, 900.0))
 		for n in 5:
 			view._add_popup(spot, "+1", [22, 30, 40, 52][(i + n) % 4], Color.WHITE)
+	# A huge volley asks for more debris than a phone can move; the amount on screen is capped.
+	for i in 100:
+		view._burst(Vector2(100, 100), Color.RED, 36.0, 24)
+	check(view._parts.size() == BoardView.MAX_PARTS, "debris on screen: %d" % view._parts.size())
 	view.free()
 	# The how-to chest's light stays inside its picture frame, however far the lid is open.
 	for open_t in [0.3, 0.55, 0.8]:

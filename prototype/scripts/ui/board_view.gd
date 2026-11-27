@@ -18,6 +18,8 @@ const POPUP_TIME: float = 0.9
 const TRAVEL_TIME: float = 0.17
 const RING_TIME: float = 0.18
 const GAP: float = 3.0
+## Debris on screen at once. A big volley asks for a thousand pieces, which a phone cannot move and draw.
+const MAX_PARTS: int = 160
 
 var battle: Battle
 var _ghost: Array = []
@@ -31,6 +33,9 @@ var _shake_offset: Vector2 = Vector2.ZERO
 var _style := StyleBoxFlat.new()
 var _outline := StyleBoxFlat.new()
 var _overlay: Control
+var _fx: Control  # everything that flies, flashes and floats; redrawn every frame while the barrels are not
+var _drawn_cells: Vector2i = Vector2i.ZERO  # what the barrel layer showed: cells still waiting for a shot, held cells
+var _was_animating: bool = false
 var _snap_special: Array = []  # special kinds before the latest action, for barrels still shown while their shot flies
 var _blasts: Array = []  # bomb shock rings: pos, t
 var _ov_accum: float = 0.0
@@ -64,8 +69,13 @@ var _seq_total: int = 0
 func _ready() -> void:
 	set_process(false)
 	resized.connect(queue_redraw)
-	# The pulsing preview outlines live on a child overlay, so the barrels themselves are only
+	# Effects and the pulsing preview outlines live on child layers, so the barrels themselves are only
 	# redrawn when something changes (not every frame).
+	_fx = Control.new()
+	_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fx.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_fx.draw.connect(_draw_effects)
+	add_child(_fx)
 	_overlay = Control.new()
 	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -91,6 +101,7 @@ func set_battle(b: Battle) -> void:
 	_pending.clear()
 	_seq_active = false
 	_shake = 0.0
+	_apply_shake()
 	_held.clear()
 	_strike_t = -1.0
 	queue_redraw()
@@ -226,7 +237,7 @@ func celebrate() -> void:
 
 
 func _burst(center: Vector2, color: Color, cs: float, count: int) -> void:
-	for i in count:
+	for i in mini(count, MAX_PARTS - _parts.size()):
 		var ang := randf() * TAU
 		var spd := randf_range(90.0, 260.0)
 		_parts.append({
@@ -246,7 +257,6 @@ func _process(delta: float) -> void:
 			_held.clear()  # the barrels have changed
 		if _strike_t >= STRIKE_TIME:
 			_strike_t = -1.0
-		queue_redraw()
 		_overlay.queue_redraw()
 	if _seq_active:
 		_clock += delta
@@ -299,15 +309,28 @@ func _process(delta: float) -> void:
 	_blasts = alive_blasts
 	var animating := _seq_active or _strike_t >= 0.0 or _cel >= 0.0 or not (_flashes.is_empty() and _parts.is_empty() and _popups.is_empty() and _rings.is_empty() and _blasts.is_empty()) or _shake > 0.0
 	var pulsing := not (preview.is_empty() and card_preview.is_empty()) or _has_specials()
-	if animating:
-		queue_redraw()  # the barrels only redraw while something is actually moving
+	_apply_shake()
+	if animating or _was_animating:  # once more after the last effect, to clear it
+		_fx.queue_redraw()
 		_overlay.queue_redraw()
+	_was_animating = animating
+	if Vector2i(_pending.size(), _held.size()) != _drawn_cells:
+		queue_redraw()
 	_ov_accum += delta
 	if pulsing and _ov_accum >= 1.0 / 24.0:  # the pulsing and flickering is smooth enough at 24 fps
 		_ov_accum = 0.0
 		_overlay.queue_redraw()
 	if not animating and not pulsing:
 		set_process(false)
+
+
+## Moves the whole board (barrels, effects and outlines together) without redrawing any of it.
+func _apply_shake() -> void:
+	var offset := Vector2(randf_range(-_shake, _shake), randf_range(-_shake, _shake)) if _shake > 0.0 else Vector2.ZERO
+	if offset == Vector2.ZERO and _shake_offset == Vector2.ZERO:
+		return
+	_shake_offset = offset
+	RenderingServer.canvas_item_set_transform(get_canvas_item(), get_transform().translated(offset))
 
 
 func _step_sequence() -> void:
@@ -444,19 +467,23 @@ func _fill(rect: Rect2, color: Color, radius: float) -> void:
 
 
 ## A tinted rounded square or disc that batches with its neighbours (see BakedArt.soft_shape).
-func _chip(rect: Rect2, color: Color) -> void:
-	draw_texture_rect(BakedArt.soft_shape(0.5), rect, false, color)
+func _chip(c: CanvasItem, rect: Rect2, color: Color) -> void:
+	c.draw_texture_rect(BakedArt.soft_shape(0.5), rect, false, color)
 
 
 func _dot(center: Vector2, radius: float, color: Color) -> void:
-	draw_texture_rect(BakedArt.soft_shape(1.0), Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0), false, color)
+	_oval(center, Vector2(radius, radius), color)
+
+
+func _oval(center: Vector2, radius: Vector2, color: Color) -> void:
+	_fx.draw_texture_rect(BakedArt.soft_shape(1.0), Rect2(center - radius, radius * 2.0), false, color)
 
 
 func _draw() -> void:
 	if battle == null:
 		return
-	_shake_offset = Vector2(randf_range(-_shake, _shake), randf_range(-_shake, _shake)) if _shake > 0.0 else Vector2.ZERO
-	draw_set_transform(_shake_offset)
+	_drawn_cells = Vector2i(_pending.size(), _held.size())
+	_fx.queue_redraw()
 	var bd := battle.board
 	var cs := _cell_size()
 	var origin := _origin(cs)
@@ -485,7 +512,7 @@ func _draw() -> void:
 				elif ghost != "":
 					var g := GameData.color_of(ghost)
 					g.a = 0.14
-					_chip(r, g)
+					_chip(self, r, g)
 				continue
 			# A color tile under each barrel so the whole picture reads as one shape.
 			var tile := _tile_color(GameData.color_of(letter))
@@ -499,36 +526,45 @@ func _draw() -> void:
 		_draw_silhouette_tile(bd, tile[0], tile[1], tile[2], tile[3], cs)
 	for barrel in barrels:
 		_draw_barrel_cell(barrel[0], barrel[1])
+## Blasts, cannonballs in flight, flashes, debris, the win celebration and floating texts.
+func _draw_effects() -> void:
+	if battle == null:
+		return
+	var cs := _cell_size()
+	var origin := _origin(cs)
 	for bl in _blasts:
 		var k: float = float(bl["t"]) / 0.45
-		draw_circle(bl["pos"], cs * (0.5 + 2.2 * k), Color(1.0, 0.65, 0.2, 0.45 * (1.0 - k)))
-		draw_arc(bl["pos"], cs * (0.6 + 2.6 * k), 0.0, TAU, 28, Color(1.0, 0.9, 0.5, 0.9 * (1.0 - k)), maxf(1.0, 7.0 * (1.0 - k)))
+		_fx.draw_circle(bl["pos"], cs * (0.5 + 2.2 * k), Color(1.0, 0.65, 0.2, 0.45 * (1.0 - k)))
+		_fx.draw_arc(bl["pos"], cs * (0.6 + 2.6 * k), 0.0, TAU, 28, Color(1.0, 0.9, 0.5, 0.9 * (1.0 - k)), maxf(1.0, 7.0 * (1.0 - k)))
 	_draw_bullets(cs)
 	for p in _flashes.keys():
 		var t: float = _flashes[p][0] / FLASH_TIME
 		var col: Color = _flashes[p][1]
 		col.a = 1.0 - t
 		var r := _cell_rect(p.x, p.y, cs, origin).grow(cs * 0.25 * t)
-		_chip(r, col)
+		_chip(_fx, r, col)
 		var core := Color(1, 1, 1, maxf(0.0, 0.8 - t * 2.0))
-		_chip(_cell_rect(p.x, p.y, cs, origin).grow(-cs * 0.15), core)
+		_chip(_fx, _cell_rect(p.x, p.y, cs, origin).grow(-cs * 0.15), core)
 	for pt in _parts:
 		var k: float = 1.0 - float(pt["t"]) / float(pt["life"])
 		var c: Color = pt["color"]
 		c.a = clampf(k * 1.5, 0.0, 1.0)
 		var s: float = float(pt["size"]) * (0.4 + 0.6 * k)
-		_chip(Rect2(pt["pos"] - Vector2(s, s) / 2.0, Vector2(s, s)), c)
+		_chip(_fx, Rect2(pt["pos"] - Vector2(s, s) / 2.0, Vector2(s, s)), c)
 	_draw_celebration(cs)
 	var font := ThemeDB.fallback_font
 	for pu in _popups:
 		var k2: float = float(pu["t"]) / POPUP_TIME
 		var alpha: float = 1.0 if k2 < 0.6 else (1.0 - (k2 - 0.6) / 0.4)
-		var fs: int = int(float(pu["size"]) * (1.0 + 0.35 * maxf(0.0, 1.0 - k2 * 6.0)))
-		var pos: Vector2 = _popup_pos(pu) + Vector2(-150.0, 0)
+		# One font size per text, grown by scaling: a new size every frame would make new glyphs every frame.
+		var grow: float = 1.0 + 0.35 * maxf(0.0, 1.0 - k2 * 6.0)
+		var fs: int = pu["size"]
 		var tc: Color = pu["color"]
 		tc.a = alpha
-		draw_string_outline(font, pos, pu["text"], HORIZONTAL_ALIGNMENT_CENTER, 300.0, fs, 8, Color(0.08, 0.09, 0.15, alpha))
-		draw_string(font, pos, pu["text"], HORIZONTAL_ALIGNMENT_CENTER, 300.0, fs, tc)
+		_fx.draw_set_transform(_popup_pos(pu), 0.0, Vector2(grow, grow))
+		_fx.draw_string_outline(font, Vector2(-150.0, 0.0), pu["text"], HORIZONTAL_ALIGNMENT_CENTER, 300.0, fs, 8, Color(0.08, 0.09, 0.15, alpha))
+		_fx.draw_string(font, Vector2(-150.0, 0.0), pu["text"], HORIZONTAL_ALIGNMENT_CENTER, 300.0, fs, tc)
+	_fx.draw_set_transform(Vector2.ZERO)
 
 
 func _draw_bullets(cs: float) -> void:
@@ -551,10 +587,10 @@ func _draw_bullets(cs: float) -> void:
 			_dot(tp, cs * (0.2 + 0.03 * j), Color(0.85, 0.85, 0.9, 0.38 - 0.06 * j))
 		var pos := from.lerp(to, k * k)
 		if s["kind"] == "card":
-			draw_circle(pos, cs * 0.3, Color(1, 1, 1, 0.95))
-			draw_circle(pos, cs * 0.18, col)
+			_fx.draw_circle(pos, cs * 0.3, Color(1, 1, 1, 0.95))
+			_fx.draw_circle(pos, cs * 0.18, col)
 		else:
-			PirateArt.draw_cannonball(self, pos, cs * 0.3, col)
+			PirateArt.draw_cannonball(_fx, pos, cs * 0.3, col)
 
 
 ## Pulsing outlines for the next shot (white) and for barrels a previewed card removes (orange).
@@ -562,7 +598,7 @@ func _draw_bullets(cs: float) -> void:
 func _draw_overlay() -> void:
 	if battle == null:
 		return
-	_overlay.draw_set_transform(_shake_offset)
+	_overlay.draw_set_transform(Vector2.ZERO)
 	var bd := battle.board
 	var cs := _cell_size()
 	var origin := _origin(cs)
@@ -643,7 +679,7 @@ func _draw_strike(cs: float, origin: Vector2) -> void:
 	_overlay.draw_set_transform(Vector2(size.x / 2.0, size.y * 0.3), -0.07, Vector2(grow, grow))
 	_overlay.draw_string_outline(font, Vector2(-tw / 2.0, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 12, Color(plate, fade))
 	_overlay.draw_string(font, Vector2(-tw / 2.0, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(ink, fade))
-	_overlay.draw_set_transform(_shake_offset)
+	_overlay.draw_set_transform(Vector2.ZERO)
 
 
 ## Gold doubloons that spin as they fall, and the "PLUNDERED!" stamp.
@@ -658,16 +694,11 @@ func _draw_celebration(cs: float) -> void:
 			continue
 		var r: float = float(c["size"])
 		var w := absf(cos(float(c["spin"]))) * r + 1.5  # a spinning coin is seen edge-on every half turn
-		draw_set_transform_matrix(Transform2D(Vector2(1, 0), Vector2(0, 1), Vector2.ZERO))
-		draw_circle(p + Vector2(2, 3), r, Color(0, 0, 0, 0.0))
 		var shade := 0.75 + 0.25 * absf(cos(float(c["spin"])))
-		_style.bg_color = Color("a8651a")
-		_style.set_corner_radius_all(int(r))
-		draw_style_box(_style, Rect2(p - Vector2(w + 2.0, r + 2.0), Vector2(w + 2.0, r + 2.0) * 2.0))
-		_style.bg_color = Color(1.0 * shade, 0.82 * shade, 0.25 * shade)
-		draw_style_box(_style, Rect2(p - Vector2(w, r), Vector2(w, r) * 2.0))
+		_oval(p, Vector2(w + 2.0, r + 2.0), Color("a8651a"))
+		_oval(p, Vector2(w, r), Color(1.0 * shade, 0.82 * shade, 0.25 * shade))
 		if w > r * 0.5:
-			draw_circle(p, r * 0.42, Color(0.72 * shade, 0.5 * shade, 0.1))
+			_dot(p, r * 0.42, Color(0.72 * shade, 0.5 * shade, 0.1))
 	var st := _cel - STAMP_AT
 	if st < 0.0:
 		return
@@ -683,7 +714,7 @@ func _draw_celebration(cs: float) -> void:
 	var center := size / 2.0 + Vector2(0.0, size.y * 0.02)
 	var m := Transform2D(Vector2(1, 0), Vector2(0, 1), Vector2.ZERO)
 	m = Transform2D(tilt, center) * Transform2D(Vector2(slam, 0.0), Vector2(0.0, slam), Vector2.ZERO)
-	draw_set_transform_matrix(m)
+	_fx.draw_set_transform_matrix(m)
 	var font := UiKit.bold_font()
 	var fs := int(clampf(size.x * 0.088, 26.0, 46.0))
 	var text := "PLUNDERED!"
@@ -692,22 +723,22 @@ func _draw_celebration(cs: float) -> void:
 	var red := Color(0.78, 0.16, 0.3, alpha)
 	_style.bg_color = Color(0.99, 0.94, 0.82, 0.92 * alpha)
 	_style.set_corner_radius_all(10)
-	draw_style_box(_style, box)
+	_fx.draw_style_box(_style, box)
 	# Ink rim like a rubber stamp: a thick border and a thin inner one.
 	var rim := StyleBoxFlat.new()
 	rim.bg_color = Color(0, 0, 0, 0)
 	rim.set_corner_radius_all(10)
 	rim.set_border_width_all(6)
 	rim.border_color = red
-	draw_style_box(rim, box)
+	_fx.draw_style_box(rim, box)
 	rim.set_border_width_all(2)
-	draw_style_box(rim, box.grow(-12.0))
-	draw_string(font, Vector2(-tw / 2.0, fs * 0.28), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, red)
+	_fx.draw_style_box(rim, box.grow(-12.0))
+	_fx.draw_string(font, Vector2(-tw / 2.0, fs * 0.28), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, red)
 	# Ring of ink that flies outward when it lands.
 	var hit := st - STAMP_SLAM
 	if hit > 0.0 and hit < 0.6:
 		var rk := hit / 0.6
-		draw_arc(Vector2.ZERO, tw * 0.5 + 30.0 + rk * 200.0, 0.0, TAU, 40, Color(0.78, 0.16, 0.3, 0.6 * (1.0 - rk)), maxf(1.0, 14.0 * (1.0 - rk)))
+		_fx.draw_arc(Vector2.ZERO, tw * 0.5 + 30.0 + rk * 200.0, 0.0, TAU, 40, Color(0.78, 0.16, 0.3, 0.6 * (1.0 - rk)), maxf(1.0, 14.0 * (1.0 - rk)))
 		var rk2 := clampf(hit / 0.6 - 0.15, 0.0, 1.0)
-		draw_arc(Vector2.ZERO, tw * 0.5 + 20.0 + rk2 * 120.0, 0.0, TAU, 40, Color(1.0, 0.85, 0.4, 0.5 * (1.0 - rk2)), maxf(1.0, 8.0 * (1.0 - rk2)))
-	draw_set_transform_matrix(Transform2D.IDENTITY)
+		_fx.draw_arc(Vector2.ZERO, tw * 0.5 + 20.0 + rk2 * 120.0, 0.0, TAU, 40, Color(1.0, 0.85, 0.4, 0.5 * (1.0 - rk2)), maxf(1.0, 8.0 * (1.0 - rk2)))
+	_fx.draw_set_transform_matrix(Transform2D.IDENTITY)

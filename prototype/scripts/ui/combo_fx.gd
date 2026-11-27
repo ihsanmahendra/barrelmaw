@@ -57,9 +57,11 @@ func _draw() -> void:
 		var k := clampf(_t / _life, 0.0, 1.0)
 		var at: Vector2 = mid + (c["dir"] as Vector2) * reach * float(c["speed"]) * (1.0 - (1.0 - k) * (1.0 - k)) + Vector2(0, 110.0 * k * k)
 		var squash := maxf(0.2, absf(cos(float(c["spin"]) + _t * 9.0)))
-		draw_set_transform(at, 0.0, Vector2(squash, 1.0))
-		draw_circle(Vector2.ZERO, float(c["size"]), Color(1.0, 0.82, 0.25, fade), true, -1.0, true)
-		draw_arc(Vector2.ZERO, float(c["size"]), 0.0, TAU, 14, Color(0.55, 0.33, 0.05, fade), 2.0, true)
+		# One texture for every coin: two draws each, all in one call, instead of a circle and an arc apiece.
+		var r := Vector2(float(c["size"]) * squash, float(c["size"]))
+		var disc := BakedArt.soft_shape(1.0)
+		draw_texture_rect(disc, Rect2(at - r - Vector2.ONE, (r + Vector2.ONE) * 2.0), false, Color(0.55, 0.33, 0.05, fade))
+		draw_texture_rect(disc, Rect2(at - r + Vector2.ONE, (r - Vector2.ONE) * 2.0), false, Color(1.0, 0.82, 0.25, fade))
 	var font := UiKit.bold_font()
 	var count_text := "%d barrels" % barrels
 	if tier == 3:

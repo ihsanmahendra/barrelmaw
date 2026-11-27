@@ -94,6 +94,23 @@ func _check_volley() -> void:
 	check(most <= quiet + 20, "a big volley adds %d draw calls" % (most - quiet))
 
 
+## Barrels are only redrawn when they change, so after real shots land the barrel layer must have caught up.
+func _check_barrels_follow_shots() -> void:
+	var board: BoardView = main.board_view
+	var before: int = main.battle.board.count()
+	var saw_waiting := false
+	main._on_fire_pressed()
+	for i in 600:
+		await process_frame
+		saw_waiting = saw_waiting or board._drawn_cells.x > 0
+		if not main.busy:
+			break
+	await _wait(0.5)
+	check(main.battle.board.count() < before, "the shot removed nothing")
+	check(saw_waiting, "barrels waiting for their shot were never drawn")
+	check(board._drawn_cells == Vector2i.ZERO, "barrel layer is stale after the shot: %s" % str(board._drawn_cells))
+
+
 ## Share of pixels that differ clearly between art drawn directly and from its cached texture.
 func _difference(paint_direct: Callable, paint_cached: Callable) -> float:
 	var shots: Array = []
@@ -148,6 +165,7 @@ func _run() -> void:
 	_check_card_processing(main.screen)
 	await _check_animated_cards()
 	await _check_volley()
+	await _check_barrels_follow_shots()
 	main.visible = false
 	await _check_cached_art()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://perf_budget_save.cfg"))
