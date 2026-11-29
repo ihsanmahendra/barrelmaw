@@ -67,6 +67,8 @@ var boss_bar: BossBar  # on boss stages only
 var _offer: LastShotOffer  # the "So close!" panel while it is open
 var _menu_stage: PirateStage
 var packs: PackScreens  # Treasury, chest opening, Cargo Hold, Port Market
+var voyage: VoyageScreens
+var _voyage_step: int = -1  # 0-based voyage stage while a Weekly Voyage battle is on the screen, else -1
 var daily: DailyScreens
 var album: AlbumScreen  # Captain's Log
 var _previewed: bool = false  # a card was previewed in this attempt
@@ -123,6 +125,7 @@ func _ready() -> void:
 	_make_mute_button()
 	packs = PackScreens.new(self)
 	daily = DailyScreens.new(self)
+	voyage = VoyageScreens.new(self)
 	album = AlbumScreen.new(self)
 	var args := OS.get_cmdline_user_args()
 	if args.has("--symbols"):  # debug: color symbols on, without touching the player's own settings
@@ -173,6 +176,12 @@ func _ready() -> void:
 		print("GIFTPLAY deck=", _stage_deck.size(), " base=", base, " has_blast=", _stage_deck.has("blast"), " pending_after=", SaveData.pending_gift())
 		_begin_stage(1, Stages.deck_for(1))
 		print("GIFTPLAY second stage deck=", _stage_deck.size(), " base=", Stages.deck_for(1).size())
+		return
+	if args.has("--voyage"):  # debug: the Weekly Voyage screen
+		voyage.show_start()
+		return
+	if args.has("--voyage-battle"):  # debug: start the voyage's next stage
+		_begin_voyage()
 		return
 	if args.has("--posters"):  # debug: the Wanted Posters tab
 		album.show_posters()
@@ -657,6 +666,7 @@ func _tod_color(h: float) -> Color:
 
 func show_menu() -> void:
 	tutorial = false
+	_voyage_step = -1
 	var box := _new_screen(10)
 	_on_menu = true
 	gear_button.visible = true  # settings
@@ -704,6 +714,16 @@ func show_menu() -> void:
 		box.add_child(features)
 	else:
 		features.free()
+	if SaveData.voyage_open():
+		var sail := _button("Weekly Voyage", func() -> void: voyage.show_start(), Color("1f7a8c"))
+		sail.name = "voyage"
+		sail.custom_minimum_size = Vector2(0, 52)
+		sail.add_theme_font_size_override("font_size", 21)
+		var week_state := SaveData.voyage()
+		if int(week_state["cleared"]) == 0 and int(week_state["hearts"]) == Voyage.hearts_for(int(week_state["week"])):
+			_add_red_dot(sail)  # this week's voyage has not been started
+		stage_view.custom_minimum_size = Vector2(0, 150)
+		box.add_child(sail)
 	# Treasury and Cargo Hold, with a red dot when something is waiting.
 	var pack_row := HBoxContainer.new()
 	pack_row.add_theme_constant_override("separation", 8)
@@ -1015,6 +1035,7 @@ func show_howto() -> void:
 
 func start_tutorial() -> void:
 	_daily_date = ""
+	_voyage_step = -1
 	tutorial = true
 	tut_step = 0
 	battle = Battle.new(TUTORIAL_ROWS, GameData.starter_deck, 1.0, GameData.hand_size, 1,
@@ -1062,6 +1083,7 @@ func _debug_packs(n: int) -> void:
 ## Today's challenge: its own deck and seed; nothing from the player's collection or gifts.
 func _begin_daily(date: String) -> void:
 	tutorial = false
+	_voyage_step = -1
 	_daily_date = date
 	stage = DailyHaul.stage_index(date)
 	_prev_best = 0
@@ -1072,7 +1094,28 @@ func _begin_daily(date: String) -> void:
 	_attempt = PlayLog.start("daily", battle, not SaveData.daily_entry(date).is_empty())
 
 
+## Starts the next stage of this week's voyage, taking a heart; with none to take, shows the voyage instead.
+func _begin_voyage() -> void:
+	if not SaveData.voyage_start():
+		_voyage_step = -1
+		voyage.show_start()
+		return
+	var state := SaveData.voyage_now()
+	var week := int(state["week"])
+	tutorial = false
+	_daily_date = ""
+	_voyage_step = int(state["cleared"])
+	stage = Voyage.stages(week)[_voyage_step]
+	_prev_best = 0
+	battle = Voyage.new_battle(week, _voyage_step)
+	_cards_played = 0
+	_previewed = false
+	_build_battle_screen(Lang.t("Voyage %d/%d  -  %s") % [_voyage_step + 1, Voyage.STAGES, Lang.t(Stages.picture(stage)["name"])])
+	_attempt = PlayLog.start("v%d" % (stage + 1), battle, false)
+
+
 func _begin_stage(index: int, deck: Array) -> void:
+	_voyage_step = -1
 	_daily_date = ""
 	tutorial = false
 	stage = index
@@ -1267,7 +1310,7 @@ func _sync_deck() -> void:
 func _update_status() -> void:
 	var blocks := battle.board.count()
 	var shots := battle.shots_left()
-	hud.set_state("" if tutorial else _battle_title, blocks, shots, -1 if tutorial else battle.projected_stars(), shots < blocks, battle.turns, battle.star_limit())
+	hud.set_state("" if tutorial else _battle_title, blocks, shots, -1 if tutorial or _voyage_step >= 0 else battle.projected_stars(), shots < blocks, battle.turns, battle.star_limit())
 
 
 ## Two plain lines: what the next shot does, and what to do now.
@@ -1702,6 +1745,12 @@ func _on_battle_over() -> void:
 		_on_tutorial_over()
 		return
 	_last_rewards = {}
+	if _voyage_step >= 0:  # no stars, stage rewards or Last Shot: the week's voyage keeps score
+		var reward: Dictionary = SaveData.voyage_win() if battle.won else {}
+		sfx.play("reward" if battle.won else "lose")
+		_log_attempt("win" if battle.won else "loss")
+		voyage.show_result(battle.won, reward)
+		return
 	if _daily_date != "":  # no stars, stage rewards or Last Shot: only the day's score
 		var result := DailyHaul.result_of(battle)
 		var paid := SaveData.daily_finish(_daily_date, result)
@@ -2159,7 +2208,7 @@ func _options_show(view: String) -> void:
 		_build_settings(inner)
 		return
 	inner.add_child(_label("Paused", 40, UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER, true, false))
-	var where := "Practice" if tutorial else ("Daily Haul" if _daily_date != "" else Stages.title(stage))
+	var where := "Practice" if tutorial else ("Daily Haul" if _daily_date != "" else ("Weekly Voyage" if _voyage_step >= 0 else Stages.title(stage)))
 	inner.add_child(_label(where, 17, Color("8a5a30"), HORIZONTAL_ALIGNMENT_CENTER, false, false))
 	inner.add_child(_button("Resume", _close_options))
 	var sound := _button("Sound: Off" if Sfx.muted else "Sound: On", func() -> void: pass, Color("2a9d8f"))
@@ -2175,8 +2224,9 @@ func _options_show(view: String) -> void:
 	inner.add_child(music_btn)
 	inner.add_child(_symbols_button())
 	inner.add_child(_button("How to play", func() -> void: _options_show("howto"), Color("3a6ea5")))
-	inner.add_child(_button("Restart practice" if tutorial else "Restart stage", _options_restart, WOOD))
-	var quit := _button("Quit to menu" if tutorial or _daily_date != "" else "Quit to map", func() -> void: pass, WOOD)
+	var again := "Restart practice" if tutorial else ("Restart (costs a heart)" if _voyage_step >= 0 else "Restart stage")
+	inner.add_child(_button(again, _options_restart, WOOD))
+	var quit := _button("Quit to menu" if tutorial or _daily_date != "" else ("Quit to the voyage" if _voyage_step >= 0 else "Quit to map"), func() -> void: pass, WOOD)
 	quit.pressed.connect(func() -> void:
 		if not _quit_armed:
 			_quit_armed = true
@@ -2192,6 +2242,8 @@ func _options_restart() -> void:
 	_close_options()
 	if tutorial:
 		start_tutorial()
+	elif _voyage_step >= 0:
+		_begin_voyage()
 	elif _daily_date != "":
 		_begin_daily(_daily_date)
 	else:
@@ -2199,6 +2251,10 @@ func _options_restart() -> void:
 
 
 func _options_quit() -> void:
+	if _voyage_step >= 0:
+		_close_options()
+		voyage.show_start()
+		return
 	var to_menu := tutorial or _daily_date != ""
 	_close_options()
 	if to_menu:

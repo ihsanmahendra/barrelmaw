@@ -33,6 +33,7 @@ var star2_turns: int = 99  # finish within this many turns for 2 stars (set per 
 var star3_turns: int = 99  # ... and for 3 stars
 var last_played: String = ""  # id of the last card played in this battle (Phantom Echo repeats it)
 var levels: Dictionary = {}  # card id -> level (missing = 1); set by Stages.new_battle from the player's collection
+var card_hit_bonus: int = 0  # extra hits on every card that gives hits (the Weekly Voyage's Cursed Week)
 var last_shot_used: bool = false  # this attempt took its Last Shot (design/gdd/last-shot.md): 1 star at most
 
 var boss_rule: String = ""  # "ghost", "armor" or "curse" on a boss stage (design/gdd/boss-rules.md)
@@ -214,6 +215,7 @@ func clone() -> Battle:
 	b.drawn_total = drawn_total
 	b.scripted_hands = scripted_hands.duplicate(true)
 	b.levels = levels
+	b.card_hit_bonus = card_hit_bonus
 	b.last_played = last_played
 	b.last_shot_used = last_shot_used
 	b.boss_rule = boss_rule
@@ -275,14 +277,23 @@ func play_card(i: int) -> bool:
 	var id: String = hand[i]
 	hand.remove_at(i)
 	discard.append(id)
-	for eff in CardLevels.effects_for(GameData.cards[id], level_of(id)):
-		_apply(eff)
+	_apply_card(id, level_of(id))
 	if id != "phantom_echo":  # Phantom Echo never repeats itself
 		last_played = id
 	plays_left -= 1
 	cards_played_turn += 1
 	_check_end()
 	return true
+
+
+## All effects of a card at a level, with the battle's bonus for cards that give hits.
+func _apply_card(id: String, level: int) -> void:
+	var gives_hits := false
+	for eff in CardLevels.effects_for(GameData.cards[id], level):
+		gives_hits = gives_hits or eff["kind"] == "ammo"
+		_apply(eff)
+	if gives_hits:
+		mods["ammo"] += card_hit_bonus
 
 
 func _apply(eff: Dictionary) -> void:
@@ -317,8 +328,7 @@ func _apply(eff: Dictionary) -> void:
 				_draw_cards(1)
 			else:
 				var lv := mini(level_of(last_played) + 1, PackConfig.max_level())
-				for e in CardLevels.effects_for(GameData.cards[last_played], lv):
-					_apply(e)
+				_apply_card(last_played, lv)
 		"recolor_next":
 			var c2 := board.most_common()
 			if c2 != "" and not queue.is_empty():

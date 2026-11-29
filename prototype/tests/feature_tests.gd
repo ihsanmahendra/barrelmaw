@@ -23,6 +23,7 @@ func run() -> void:
 	test_loadout()
 	test_play_log()
 	test_achievements()
+	test_voyage()
 	SaveData.reset()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveData.path))
 	SaveData.path = path
@@ -337,3 +338,56 @@ func test_achievements() -> void:
 	SaveData.set_debug_unlock(true)
 	check(not Achievements.claimable("day_captain"), "debug unlock earns no poster")
 	SaveData.set_debug_unlock(false)
+
+
+## design/gdd/weekly-voyage.md section 8.
+func test_voyage() -> void:
+	check(Voyage.week_key("2026-11-30") == 202649 and Voyage.week_key("2026-12-06") == 202649 and Voyage.week_key("2026-12-07") == 202650, "weeks run Monday to Sunday")
+	check(Voyage.week_key("2027-01-03") == 202653 and Voyage.week_key("2027-01-04") == 202701, "the ISO year turns on a Monday")
+	var twists := {}
+	for n in 4:
+		var week := 202648 + n
+		twists[Voyage.twist(week)] = true
+		var stages: Array = Voyage.stages(week)
+		check(stages.size() == 5, "five stages")
+		for i in stages:
+			check(i + 1 >= 21 and i + 1 <= 99 and not Stages.is_boss(i), "stages 21 to 99 without bosses")
+			check(stages.count(i) == 1 and not Voyage.stages(week + 1).has(i), "no stage repeats this week or next")
+		var a := Voyage.new_battle(week, 0)
+		var b := Voyage.new_battle(week, 0)
+		check(a.board.cells == b.board.cells and a.board.special == b.board.special and a.queue == b.queue and a.hand == b.hand, "same week, same battle")
+		check(a.hand.size() == (2 if Voyage.twist(week) == "thin" else 3) and a.boss_rule == "", "hand size of the twist")
+		for step in 5:  # preview equals play for every card, over a few turns
+			var battle := Voyage.new_battle(week, step)
+			for turn in 3:
+				if battle.over:
+					break
+				for h in battle.hand.size():
+					var shown := battle.preview_card(h)
+					var copy := battle.clone()
+					copy.play_card(h)
+					check(shown["targets"] == copy.preview_targets() and shown["battle"].mods == copy.mods, "preview equals play, " + Voyage.twist(week))
+				battle.play_card(0)
+				battle.fire()
+	check(twists.size() == 4, "four twists rotate")
+	var cursed := Battle.new(["RRRR"], ["power_shot", "power_shot", "power_shot", "power_shot"], 1.0, 3, 1)
+	cursed.card_hit_bonus = Voyage.CURSED_BONUS
+	cursed.play_card(0)
+	check(cursed.mods["ammo"] == 5, "Cursed Week: a hit card gives 2 more")
+	SaveData.reset()
+	var state := SaveData.voyage("2026-11-30")
+	var gold := int(SaveData.pack_state()["doubloons"])
+	var crates := Packs.count(SaveData.pack_state(), "crate")
+	var irons := Packs.count(SaveData.pack_state(), "iron")
+	for k in 5:
+		check(SaveData.voyage_start("2026-11-30"), "can start stage %d" % (k + 1))
+		SaveData.voyage_win()
+	check(Voyage.complete(state) and not SaveData.voyage_start("2026-11-30"), "five wins complete it")
+	check(int(SaveData.pack_state()["doubloons"]) == gold + 20 and Packs.count(SaveData.pack_state(), "crate") == crates + 1
+		and Packs.count(SaveData.pack_state(), "iron") == irons + 1, "each reward is paid once")
+	check(int(SaveData.voyage("2026-11-23")["cleared"]) == 5, "a clock set back changes nothing")
+	check(int(SaveData.voyage("2026-12-07")["cleared"]) == 0, "next week starts fresh")
+	SaveData.voyage_start("2026-12-07")
+	SaveData.reload_from_disk()
+	var week2 := SaveData.voyage("2026-12-07")
+	check(int(week2["hearts"]) == Voyage.hearts_for(202650) - 1, "a closed game keeps the heart spent")

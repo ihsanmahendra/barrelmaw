@@ -22,6 +22,7 @@ const LAST_SHOT_FREE_PER_DAY: int = 1
 
 static var _daily: Dictionary = {}  # Daily Haul: date -> {first, best, paid} (see DailyHaul.record)
 static var _menu: Dictionary = {}  # menu buttons shown and introduced so far (see MenuReveal)
+static var _voyage: Dictionary = {}  # Weekly Voyage state of the latest week (see Voyage)
 static var _deeds: Dictionary = {}  # Wanted Posters deeds done, and "daily_wins": the dates of won Daily Hauls
 static var _stuck: Dictionary = {}  # losses in a row: {stage, losses, previewed}
 
@@ -63,6 +64,9 @@ static func _ensure_loaded() -> void:
 		# Save from before card packs: existing players get the Welcome Aboard crates once.
 		Rewards.migrate(_packs, tutorial_done or not _stars.is_empty())
 		save()
+	var voyage_state: Variant = cfg.get_value("progress", "voyage", {})
+	if voyage_state is Dictionary:
+		_voyage = voyage_state
 	var deeds: Variant = cfg.get_value("progress", "deeds", {})
 	if deeds is Dictionary:
 		_deeds = deeds
@@ -103,6 +107,7 @@ static func save() -> void:
 	cfg.set_value("progress", "daily_haul", _daily)
 	cfg.set_value("progress", "menu", _menu)
 	cfg.set_value("progress", "deeds", _deeds)
+	cfg.set_value("progress", "voyage", _voyage)
 	cfg.set_value("progress", "stuck", _stuck)
 	cfg.set_value("progress", "specials_seen", _specials_seen)
 	var seen_out := {}
@@ -231,6 +236,46 @@ static func daily_finish(date: String, result: Dictionary) -> int:
 	return pay
 
 
+## True once the Weekly Voyage is open to the player.
+static func voyage_open() -> bool:
+	return stars(Voyage.UNLOCK_STAGE - 1) > 0
+
+
+## This week's voyage on `date` (today by default), starting a new one when a later week has begun.
+static func voyage(date: String = "") -> Dictionary:
+	_ensure_loaded()
+	var next := Voyage.sync(_voyage, Voyage.week_key(today() if date == "" else date))
+	if next != _voyage:
+		_voyage = next
+		save()
+	return _voyage
+
+
+## The voyage as saved, without looking at the date.
+static func voyage_now() -> Dictionary:
+	_ensure_loaded()
+	return voyage() if _voyage.is_empty() else _voyage
+
+
+## Takes a heart to start the next voyage stage. Returns false when it cannot be started.
+static func voyage_start(date: String = "") -> bool:
+	if not Voyage.start(voyage(date)):
+		return false
+	save()
+	return true
+
+
+## Records a won voyage stage and pays its reward. Returns the reward ({} when none).
+static func voyage_win() -> Dictionary:
+	var reward := Voyage.win(voyage_now())
+	if reward.has("doubloons"):
+		_packs["doubloons"] = int(_packs["doubloons"]) + int(reward["doubloons"])
+	elif reward.has("chest"):
+		Packs.grant(_packs, reward["chest"])
+	save()
+	return reward
+
+
 static func deed(id: String) -> bool:
 	_ensure_loaded()
 	return _deeds.has(id)
@@ -357,6 +402,7 @@ static func reload_from_disk() -> void:
 	_menu = {}
 	_stuck = {}
 	_deeds = {}
+	_voyage = {}
 	tutorial_done = false
 	debug_unlock = false
 	_packs = {}
@@ -377,6 +423,7 @@ static func reset() -> void:
 	_menu = {}
 	_stuck = {}
 	_deeds = {}
+	_voyage = {}
 	tutorial_done = false
 	debug_unlock = false
 	_loaded = true

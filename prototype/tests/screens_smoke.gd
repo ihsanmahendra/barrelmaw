@@ -99,6 +99,7 @@ func _initialize() -> void:
 	await _first_session(main)
 	await _indonesian(main)
 	await _posters(main)
+	await _voyage(main)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://smoke_save.cfg"))
 	print("Screens smoke test failures: ", failures)
 	quit(1 if failures > 0 else 0)
@@ -359,6 +360,60 @@ func _posters(main: Control) -> void:
 	main._on_battle_over()
 	await process_frame
 	check(main.battle.won and SaveData.deed("no_cards"), "a win without a card is noted")
+	main.show_menu()
+	await process_frame
+
+
+## design/gdd/weekly-voyage.md: hearts, results and rewards through the real screens.
+func _voyage(main: Control) -> void:
+	SaveData.reset()
+	MenuReveal.show_all()
+	for k in 19:
+		SaveData.record(k, 2)
+	main.show_menu()
+	await process_frame
+	await process_frame
+	check(main.screen.find_child("voyage", true, false) == null, "no voyage before stage 20")
+	SaveData.record(19, 2)
+	main.show_menu()
+	await process_frame
+	await process_frame
+	check(main.screen.find_child("voyage", true, false) != null, "the voyage opens after stage 20")
+	main.voyage.show_start()
+	await process_frame
+	var state := SaveData.voyage()
+	var full: int = int(state["hearts"])
+	main._begin_voyage()
+	await process_frame
+	await process_frame
+	check(main._voyage_step == 0 and int(state["hearts"]) == full - 1, "starting takes a heart")
+	if main._intro_open != null:
+		main._intro_closed.emit()
+		await process_frame
+	var gold := int(SaveData.pack_state()["doubloons"])
+	main.battle.board.cells.fill("")
+	main.battle._check_end()
+	main._on_battle_over()
+	await process_frame
+	check(int(state["cleared"]) == 1 and int(state["hearts"]) == full, "a win gives the heart back")
+	check(int(SaveData.pack_state()["doubloons"]) == gold + 20 and SaveData.stars(main.stage) <= 2, "stage 1 pays 20, and no stars")
+	main._begin_voyage()
+	await process_frame
+	main._options_quit()
+	await process_frame
+	check(int(state["hearts"]) == full - 1 and int(state["cleared"]) == 1, "quitting costs a heart")
+	while Voyage.can_start(state):
+		main._begin_voyage()
+		await process_frame
+		_lose_with(main, 9)
+		main._on_battle_over()
+		await process_frame
+	check(int(state["hearts"]) == 0 and main.screen.find_child("sail", true, false) == null, "no hearts, no more stages")
+	main._begin_voyage()
+	await process_frame
+	check(main._voyage_step == -1, "starting without hearts shows the voyage instead")
+	SaveData.reload_from_disk()
+	check(int(SaveData.voyage()["hearts"]) == 0 and int(SaveData.voyage()["cleared"]) == 1, "hearts and progress survive a restart")
 	main.show_menu()
 	await process_frame
 
