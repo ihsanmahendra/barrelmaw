@@ -267,4 +267,29 @@ func _run() -> void:
 		main.daily.show_result(SaveData.today(), made, SaveData.daily_finish(SaveData.today(), made)), 90)
 	await _screen("daily battle", func() -> void: main._begin_daily(SaveData.today()), 14)
 	await _screen("menu with daily", func() -> void: main.show_menu())
+	main._open_options()
+	await _frames(6)
+	_check("settings", [main.options_layer])
+	main._close_options()
+	await _screen("wanted posters", func() -> void: main.album.show_posters(), 14)
+	await _screen("weekly voyage", func() -> void: main.voyage.show_start(), 14)
+	_check_paper_margins("weekly voyage", [main.screen])
+	await _screen("voyage battle", func() -> void: main._begin_voyage(), 90)
+	await _screen("voyage result", func() -> void: main.voyage.show_result(true, SaveData.voyage_win()), 14)
+	await _screen("new cards in hand", func() -> void:
+		main._begin_stage(44, Stages.deck_for(44))
+		main.battle.hand = ["powder_charge", "anchor_drop", "boomerang"]
+		main.battle.drawn_total = 0
+		main._seen_drawn = 0
+		main._refresh()
+		main._on_card_pressed(0), 14)
+	main.show_menu()
+	await _frames(4)
+	main._introduce_menu({})
+	main._open_intro("NEW", Color("3a6ea5"), Color("24476b"), "Daily Haul", main._feature_picture("haul"),
+		"One picture a day, the same for everyone. Beat it for Doubloons and share your score.", Color("3a6ea5"))
+	await _frames(30)
+	_check("menu intro card", [main._intro_open])
+	main._intro_closed.emit()
+	await _frames(4)
 	await _screen("tutorial", func() -> void: main.start_tutorial(), 14)
