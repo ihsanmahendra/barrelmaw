@@ -23,6 +23,7 @@ func _initialize() -> void:
 	SaveData.tutorial_done = true
 	for k in 60:
 		SaveData.record(k, 2)
+	MenuReveal.show_all()
 	for kind in Board.SPECIALS:
 		SaveData.mark_special_seen(kind)
 	var st := SaveData.pack_state()

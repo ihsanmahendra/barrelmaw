@@ -69,6 +69,8 @@ var _menu_stage: PirateStage
 var packs: PackScreens  # Treasury, chest opening, Cargo Hold, Port Market
 var daily: DailyScreens
 var album: AlbumScreen  # Captain's Log
+var _previewed: bool = false  # a card was previewed in this attempt
+var _hint_bubble: Array = []  # the "tap a card" bubble over the hand, while it shows
 var _attempt: PlayLog  # the attempt the play log follows (null when it is off or no stage is being played)
 var _daily_date: String = ""  # set while a Daily Haul battle is on the screen (the date it belongs to)
 var _last_rewards: Dictionary = {}  # what the latest win paid (Doubloons and chests), for the results screen
@@ -143,6 +145,8 @@ func _ready() -> void:
 					SaveData.mark_special_seen(BOSS_SEEN_PREFIX + String(boss))
 		if a.begins_with("--stage="):
 			debug_stage = int(a.get_slice("=", 1)) - 1
+	if SaveData.path == "user://debug_save.cfg" and not args.has("--fresh-menu"):
+		MenuReveal.show_all()
 	for a in args:  # debug: --packs=N gives N of every chest, Doubloons, Pearls, some spare copies and the Transcended cards
 		if a.begins_with("--packs="):
 			if not args.has("--progress=" + str(a.get_slice("=", 1))) and SaveData.path != "user://debug_save.cfg":
@@ -514,6 +518,7 @@ func _draw_gear() -> void:
 
 func _new_screen(separation: int = 12) -> VBoxContainer:
 	_log_attempt("quit")  # leaving an unfinished battle; a finished one was logged before its results screen
+	_clear_hint_bubble()
 	highlight.clear()
 	_close_options()
 	_close_offer()
@@ -673,12 +678,16 @@ func show_menu() -> void:
 	var plaque := MenuPlaque.new()
 	plaque.set_info(next_index, String(Stages.picture(next_index)["name"]), SaveData.total_stars(), Stages.TOTAL * 3, all_done, SaveData.pending_gift())
 	box.add_child(plaque)
-	# Daily crate, shown only while it is waiting to be claimed.
-	if Rewards.daily_available(SaveData.pack_state(), SaveData.today()):
+	# Daily crate, shown only while it is waiting to be claimed. The check also lets unclaimed days stack up
+	# before the button exists.
+	var targets := {}  # menu key -> the button its bubble points at
+	var crate_waiting := Rewards.daily_available(SaveData.pack_state(), SaveData.today())
+	if crate_waiting and MenuReveal.visible("crate"):
 		var gift_btn := _button("Claim your daily crate", _claim_daily_crate, Color("e0a020"))
 		gift_btn.custom_minimum_size = Vector2(0, 52)
 		gift_btn.add_theme_font_size_override("font_size", 21)
 		box.add_child(gift_btn)
+		targets["crate"] = gift_btn
 	var features := _menu_features()
 	if features.get_child_count() > 0:
 		stage_view.custom_minimum_size = Vector2(0, 190)  # the extra row takes its room from the pirate
@@ -695,15 +704,26 @@ func show_menu() -> void:
 	treasury_btn.add_theme_font_size_override("font_size", 21)
 	if packs.openable_count() > 0 or not (st_packs["pending"] as Array).is_empty():
 		_add_red_dot(treasury_btn)
-	pack_row.add_child(treasury_btn)
+	if MenuReveal.visible("treasury"):
+		pack_row.add_child(treasury_btn)
+	else:
+		treasury_btn.free()
 	var cargo_btn := _button("Cargo Hold", func() -> void: packs.show_cargo(), Color("6a4c93"))
 	cargo_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cargo_btn.custom_minimum_size = Vector2(0, 52)
 	cargo_btn.add_theme_font_size_override("font_size", 21)
 	if Collection.ready_count(st_packs, GameData.cards) > 0:
 		_add_red_dot(cargo_btn)
-	pack_row.add_child(cargo_btn)
-	box.add_child(pack_row)
+	if MenuReveal.visible("cargo") or MenuReveal.visible("bench"):
+		pack_row.add_child(cargo_btn)
+		targets["cargo"] = cargo_btn
+		targets["bench"] = cargo_btn
+	else:
+		cargo_btn.free()
+	if pack_row.get_child_count() > 0:
+		box.add_child(pack_row)
+	else:
+		pack_row.free()
 	var play := _button("Play" if SaveData.cleared_count() == 0 else "Continue", _on_play_pressed)
 	play.custom_minimum_size = Vector2(0, 84)
 	play.add_theme_font_size_override("font_size", 34)
@@ -723,7 +743,10 @@ func show_menu() -> void:
 	link.pressed.connect(func() -> void:
 		sfx.play("click")
 		show_howto())
-	box.add_child(link)
+	if MenuReveal.visible("howto"):
+		box.add_child(link)
+	else:
+		link.free()
 	# Version number, small and faint in the corner.
 	var ver := Label.new()
 	ver.text = "v%s" % str(ProjectSettings.get_setting("application/config/version", "0.1.0"))
@@ -746,6 +769,7 @@ func show_menu() -> void:
 	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_menu_extras.append(ver)
 	_sync_menu_deck()
+	_introduce_menu(targets)
 
 
 ## Row of the menu's extra places (Daily Haul once it is open, and the Captain's Log), with a red dot when
@@ -753,7 +777,7 @@ func show_menu() -> void:
 func _menu_features() -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
-	if SaveData.daily_haul_open():
+	if SaveData.daily_haul_open() and MenuReveal.visible("daily"):
 		var haul := _button("Daily Haul", func() -> void: daily.show_start(), Color("3a6ea5"))
 		_add_icon(haul, "haul", 44.0)
 		haul.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -763,6 +787,10 @@ func _menu_features() -> HBoxContainer:
 		if entry.is_empty() or not bool(entry["paid"]):
 			_add_red_dot(haul)
 		row.add_child(haul)
+	if not MenuReveal.visible("log"):
+		for b in row.get_children():
+			_pad_for_icon(b)
+		return row
 	var log_btn := _button("Captain's Log", func() -> void: album.show(), Color("8a5a30"))
 	_add_icon(log_btn, "log", 44.0)
 	log_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -776,6 +804,77 @@ func _menu_features() -> HBoxContainer:
 			b.add_theme_font_size_override("font_size", 18)
 		_pad_for_icon(b)
 	return row
+
+
+## Introduces what is new on the menu: the Daily Haul and the Captain's Log as cards, one after the other;
+## otherwise the first waiting bubble, above its button.
+func _introduce_menu(targets: Dictionary) -> void:
+	if _intro_open != null:
+		return
+	var cards: Array = MenuReveal.CARDS.filter(MenuReveal.untold)
+	var menu_screen := screen
+	for key in cards:
+		if screen != menu_screen or _intro_open != null:
+			return
+		MenuReveal.mark_told(key)
+		if key == "daily":
+			await _open_intro("NEW", Color("3a6ea5"), Color("24476b"), "Daily Haul", _feature_picture("haul"),
+				"One picture a day, the same for everyone. Beat it for Doubloons and share your score.", Color("3a6ea5"))
+		else:
+			await _open_intro("NEW", Color("8a5a30"), Color("5a3a22"), "Captain's Log", _feature_picture("log"),
+				"Every ten stages fill a page. Full pages pay rewards.", Color("8a5a30"))
+	if not cards.is_empty():
+		return  # one kind of news at a time; bubbles wait for the next visit
+	for key in MenuReveal.BUBBLES:
+		if targets.has(key) and MenuReveal.untold(key):
+			MenuReveal.mark_told(key)
+			_bubble(targets[key], MenuReveal.BUBBLES[key], _menu_extras)
+			return
+
+
+func _feature_picture(kind: String) -> FeatureIcon:
+	var icon := FeatureIcon.new(kind, 90.0)
+	icon.custom_minimum_size = Vector2(90, 90)
+	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	return icon
+
+
+## A one-line speech bubble pointing down at `target`; a tap closes it. It is freed with `owner_list`.
+func _bubble(target: Control, text: String, owner_list: Array) -> void:
+	var bubble := Button.new()
+	bubble.name = "bubble"
+	bubble.text = text
+	bubble.focus_mode = Control.FOCUS_NONE
+	bubble.add_theme_font_size_override("font_size", 18)
+	bubble.add_theme_font_override("font", UiKit.bold_font())
+	var style := UiKit.panel_style(Color("fff4dc"), Color("8a5a30"), 3, 16)
+	style.content_margin_left = 16.0
+	style.content_margin_right = 16.0
+	style.content_margin_top = 8.0
+	style.content_margin_bottom = 8.0
+	for s in ["normal", "hover", "pressed"]:
+		bubble.add_theme_stylebox_override(s, style)
+	for c in ["font_color", "font_hover_color", "font_pressed_color"]:
+		bubble.add_theme_color_override(c, UiKit.INK)
+	bubble.z_index = 20
+	bubble.modulate.a = 0.0
+	bubble.pressed.connect(bubble.queue_free)
+	add_child(bubble)
+	owner_list.append(bubble)
+	var tail := Polygon2D.new()
+	tail.color = Color("fff4dc")
+	bubble.add_child(tail)
+	await get_tree().process_frame
+	await get_tree().process_frame  # the screen's layout is known now
+	if not is_instance_valid(bubble) or not is_instance_valid(target):
+		return
+	bubble.reset_size()
+	var at := target.global_position - global_position
+	var x := clampf(at.x + (target.size.x - bubble.size.x) / 2.0, 8.0, size.x - bubble.size.x - 8.0)
+	bubble.position = Vector2(x, at.y - bubble.size.y - 10.0)
+	var tip := clampf(at.x + target.size.x / 2.0 - x, 20.0, bubble.size.x - 20.0)
+	tail.polygon = PackedVector2Array([Vector2(tip - 10, bubble.size.y - 3), Vector2(tip + 10, bubble.size.y - 3), Vector2(tip, bubble.size.y + 10)])
+	bubble.modulate.a = 1.0
 
 
 ## Keeps a menu button's words between its picture on the left and the red dot in the right corner.
@@ -979,6 +1078,9 @@ func _begin_stage(index: int, deck: Array) -> void:
 	battle = Stages.new_battle(index, deck, randi(), _battle_levels())
 	_build_battle_screen(Stages.title(index))
 	_attempt = PlayLog.start(str(index + 1), battle, _prev_best > 0)
+	_previewed = false
+	if SaveData.wants_preview_hint(index):
+		_bubble(hand_box, "Tap a card to see what it will do", _hint_bubble)
 	if gift != "":
 		_toast("Gift card added to your deck: %s" % String(GameData.cards[gift]["name"]), 3.5)
 	var rule := Stages.elite_modifier(index)
@@ -1221,6 +1323,8 @@ func _on_card_pressed(i: int) -> void:
 		if allowed == "" or (allowed != "*" and allowed != battle.hand[i]):
 			return
 	sfx.play("click", 1.2)
+	_previewed = true
+	_clear_hint_bubble()
 	if _attempt != null and selected != i:
 		_attempt.previews += 1
 	_select(-1 if selected == i else i)
@@ -1599,6 +1703,13 @@ func _on_battle_over() -> void:
 	show_stage_result(battle.won)
 
 
+func _clear_hint_bubble() -> void:
+	for n in _hint_bubble:
+		if is_instance_valid(n):
+			n.queue_free()
+	_hint_bubble.clear()
+
+
 ## Ends the followed attempt, if any, with one line in the play log.
 func _log_attempt(result: String) -> void:
 	if _attempt == null:
@@ -1839,6 +1950,10 @@ func _open_popup(index: int) -> void:
 	inner.add_child(_label("Best: %s" % ("not cleared yet" if SaveData.stars(index) == 0 else "%d star%s" % [SaveData.stars(index), "" if SaveData.stars(index) == 1 else "s"]), 16, Color("8a5a30"), HORIZONTAL_ALIGNMENT_CENTER, false, false))
 	if not Stages.unlocks_at(index).is_empty():
 		inner.add_child(_label("%d new cards unlock here!" % Stages.unlocks_at(index).size(), 17, Color("d62839"), HORIZONTAL_ALIGNMENT_CENTER, true, false))
+	if SaveData.losses_in_row(index) >= 4:
+		var advice := _stuck_advice(index)
+		if advice != "":
+			inner.add_child(_label(advice, 15, Color("2a6f66"), HORIZONTAL_ALIGNMENT_CENTER, true, false))
 	inner.add_child(_button("Play", func() -> void: _start_stage(index)))
 	inner.add_child(_button("Close", _close_popup, WOOD))
 	panel.pivot_offset = Vector2(190, 260)
@@ -1847,6 +1962,15 @@ func _open_popup(index: int) -> void:
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(panel, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(panel, "modulate:a", 1.0, 0.15)
+
+
+## What to suggest after four losses in a row. No rule or number changes.
+func _stuck_advice(index: int) -> String:
+	if Collection.ready_count(SaveData.pack_state(), GameData.cards) > 0:
+		return "Stuck? Merge a card in the Cargo Hold first."
+	if index > 0:
+		return "Stuck? Replay an earlier stage to earn Doubloons for a crate."
+	return ""
 
 
 func _close_popup() -> void:
@@ -1902,6 +2026,7 @@ func show_unlock(index: int) -> void:
 ## Result after a stage: stars and stats on a win, retry options on a loss.
 func show_stage_result(won: bool) -> void:
 	_log_attempt("win" if won else "loss")
+	SaveData.note_attempt(stage, won, _previewed)
 	var box := _new_screen()
 	box.add_child(ResultArt.new(won))
 	if not won and beach != null:

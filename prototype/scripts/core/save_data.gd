@@ -21,6 +21,8 @@ static var _last_shot_count: int = 0  # Last Shots taken that day
 const LAST_SHOT_FREE_PER_DAY: int = 1
 
 static var _daily: Dictionary = {}  # Daily Haul: date -> {first, best, paid} (see DailyHaul.record)
+static var _menu: Dictionary = {}  # menu buttons shown and introduced so far (see MenuReveal)
+static var _stuck: Dictionary = {}  # losses in a row: {stage, losses, previewed}
 
 
 static func _ensure_loaded() -> void:
@@ -60,6 +62,27 @@ static func _ensure_loaded() -> void:
 		# Save from before card packs: existing players get the Welcome Aboard crates once.
 		Rewards.migrate(_packs, tutorial_done or not _stars.is_empty())
 		save()
+	var stuck: Variant = cfg.get_value("progress", "stuck", {})
+	if stuck is Dictionary:
+		_stuck = stuck
+	if cfg.has_section_key("progress", "menu"):
+		var menu: Variant = cfg.get_value("progress", "menu", {})
+		if menu is Dictionary:
+			_menu = menu
+	elif not _stars.is_empty():
+		_keep_old_menu()
+
+
+## A save from before the staged menu: its owner has seen every button, so they stay, without introductions.
+static func _keep_old_menu() -> void:
+	var keys: Array = ["crate", "howto", "treasury", "cargo", "log"]
+	if stars(MenuReveal.LATE_STAGE - 1) > 0:
+		keys.append("daily")
+	if Collection.bench_open(highest_unlocked()):
+		keys.append("bench")
+	for key in keys:
+		_menu["show_" + key] = true
+		_menu["told_" + key] = true
 
 
 static func save() -> void:
@@ -74,6 +97,8 @@ static func save() -> void:
 	cfg.set_value("progress", "last_shot_date", _last_shot_date)
 	cfg.set_value("progress", "last_shot_count", _last_shot_count)
 	cfg.set_value("progress", "daily_haul", _daily)
+	cfg.set_value("progress", "menu", _menu)
+	cfg.set_value("progress", "stuck", _stuck)
 	cfg.set_value("progress", "specials_seen", _specials_seen)
 	var seen_out := {}
 	for k in _intros:
@@ -201,6 +226,40 @@ static func daily_finish(date: String, result: Dictionary) -> int:
 	return pay
 
 
+static func menu_flag(name: String) -> bool:
+	_ensure_loaded()
+	return _menu.has(name)
+
+
+static func set_menu_flag(name: String) -> void:
+	_ensure_loaded()
+	_menu[name] = true
+	save()
+
+
+## Remembers how a stage attempt ended, to notice a player who is stuck. Any win starts over.
+static func note_attempt(index: int, won: bool, previewed: bool) -> void:
+	_ensure_loaded()
+	if won:
+		_stuck = {}
+	elif int(_stuck.get("stage", -1)) == index:
+		_stuck["losses"] = int(_stuck["losses"]) + 1
+		_stuck["previewed"] = bool(_stuck["previewed"]) or previewed
+	else:
+		_stuck = {"stage": index, "losses": 1, "previewed": previewed}
+	save()
+
+
+static func losses_in_row(index: int) -> int:
+	_ensure_loaded()
+	return int(_stuck["losses"]) if int(_stuck.get("stage", -1)) == index else 0
+
+
+## Two losses in a row without ever previewing a card: point the preview out.
+static func wants_preview_hint(index: int) -> bool:
+	return losses_in_row(index) >= 2 and not bool(_stuck.get("previewed", false))
+
+
 static func special_seen(kind: String) -> bool:
 	_ensure_loaded()
 	return _specials_seen.has(kind)
@@ -263,6 +322,8 @@ static func reload_from_disk() -> void:
 	_last_shot_date = ""
 	_last_shot_count = 0
 	_daily = {}
+	_menu = {}
+	_stuck = {}
 	tutorial_done = false
 	debug_unlock = false
 	_packs = {}
@@ -280,6 +341,8 @@ static func reset() -> void:
 	_last_shot_date = ""
 	_last_shot_count = 0
 	_daily = {}
+	_menu = {}
+	_stuck = {}
 	tutorial_done = false
 	debug_unlock = false
 	_loaded = true

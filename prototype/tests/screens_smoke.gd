@@ -31,6 +31,7 @@ func _initialize() -> void:
 		if GameData.cards[id]["rarity"] == "transcended":
 			Collection.add_copy(st, id, GameData.cards)
 	SaveData.save()
+	MenuReveal.show_all()
 	var scene: PackedScene = load(str(ProjectSettings.get_setting("application/run/main_scene")))
 	var main: Control = scene.instantiate()
 	root.add_child(main)
@@ -94,6 +95,7 @@ func _initialize() -> void:
 	await _loadout(main)
 	await _play_log(main)
 	await _color_symbols(main)
+	await _first_session(main)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://smoke_save.cfg"))
 	print("Screens smoke test failures: ", failures)
 	quit(1 if failures > 0 else 0)
@@ -158,6 +160,92 @@ func _color_symbols(main: Control) -> void:
 	check(not Prefs.color_symbols() and not main._hint_symbol.visible, "switching off hides them")
 	button.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Prefs.path))
+	main.show_menu()
+	await process_frame
+
+
+## design/gdd/first-session.md section 8.
+func _menu_texts(main: Control) -> Array:
+	await process_frame
+	await process_frame
+	var out: Array = []
+	for n in main.screen.find_children("*", "Button", true, false):
+		out.append((n as Button).text)
+	return out
+
+
+func _first_session(main: Control) -> void:
+	main._intro_closed.emit()
+	await process_frame
+	SaveData.reset()
+	main.show_menu()
+	var texts: Array = await _menu_texts(main)
+	check(texts == ["Play"] and main.gear_button.visible, "a new save shows exactly Play and the gear: " + str(texts))
+	SaveData.record(0, 1)
+	main.show_menu()
+	texts = await _menu_texts(main)
+	check(texts.has("Claim your daily crate") and texts.has("How to play") and not texts.has("Treasury") and not texts.has("Captain's Log"),
+		"after stage 1 the daily crate appears: " + str(texts))
+	check(SaveData.menu_flag("told_crate"), "its bubble is shown once")
+	var st := SaveData.pack_state()
+	Rewards.daily_claim(st, SaveData.today())
+	SaveData.save()
+	main.show_menu()
+	texts = await _menu_texts(main)
+	check(texts.has("Treasury"), "the first crate brings the Treasury")
+	for k in range(1, 10):
+		SaveData.record(k, 1)
+	main.show_menu()
+	await process_frame
+	check(main._intro_open != null, "stage 10 introduces the Daily Haul with a card")
+	main._intro_closed.emit()
+	await process_frame
+	await process_frame
+	check(main._intro_open != null, "then the Captain's Log")
+	main._intro_closed.emit()
+	await process_frame
+	texts = await _menu_texts(main)
+	check(texts.has("Daily Haul") and texts.has("Captain's Log"), "both buttons are there: " + str(texts))
+	main.show_menu()
+	await process_frame
+	check(main._intro_open == null, "each card appears once")
+	SaveData.reset()
+	main.show_menu()
+	texts = await _menu_texts(main)
+	check(texts == ["Play"], "reset hides them again")
+	# A save from before the staged menu keeps its buttons and gets no introductions.
+	var old := ConfigFile.new()
+	var stars := {}
+	for k in 45:
+		stars[str(k)] = 2
+	old.set_value("progress", "stars", stars)
+	old.set_value("progress", "tutorial_done", true)
+	old.save(SaveData.path)
+	SaveData.reload_from_disk()
+	main.show_menu()
+	texts = await _menu_texts(main)
+	for wanted in ["Daily Haul", "Captain's Log", "Treasury", "Cargo Hold", "Continue", "How to play"]:
+		check(texts.has(wanted), "an old save shows " + wanted)
+	check(main._intro_open == null and main.find_children("bubble*", "Button", false, false).is_empty(), "and no bubble")
+	# Stuck: two losses without a preview bring the hint, four bring advice.
+	SaveData.note_attempt(44, false, false)
+	check(not SaveData.wants_preview_hint(44), "one loss: no hint")
+	SaveData.note_attempt(44, false, false)
+	check(SaveData.wants_preview_hint(44) and not SaveData.wants_preview_hint(43), "two losses on a stage: hint")
+	main._begin_stage(44, Stages.deck_for(44))
+	await process_frame
+	await process_frame
+	check(main._hint_bubble.size() == 1, "the hint points at the hand")
+	main._intro_closed.emit()
+	await process_frame
+	main._on_card_pressed(0)
+	check(main._hint_bubble.is_empty(), "tapping a card closes it")
+	SaveData.note_attempt(44, false, true)
+	SaveData.note_attempt(44, false, true)
+	check(SaveData.losses_in_row(44) == 4 and not SaveData.wants_preview_hint(44), "four losses, and they have previewed since")
+	check(main._stuck_advice(44).begins_with("Stuck?"), "advice after four losses")
+	SaveData.note_attempt(44, true, true)
+	check(SaveData.losses_in_row(44) == 0, "a win starts over")
 	main.show_menu()
 	await process_frame
 

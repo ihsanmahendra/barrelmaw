@@ -18,6 +18,7 @@ func _initialize() -> void:
 	SaveData.tutorial_done = true
 	for k in 24:
 		SaveData.record(k, 2)
+	MenuReveal.show_all()
 	var st := SaveData.pack_state()
 	for c in PackConfig.chests:
 		Packs.grant(st, str(c["id"]), 2)
@@ -249,6 +250,7 @@ func _run() -> void:
 	await _screen("boss battle", func() -> void: main._begin_stage(39, Stages.deck_for(39)), 120)  # the deal has to finish
 	for k in range(24, 45):
 		SaveData.record(k, 2)
+	MenuReveal.show_all()
 	Collection.bench(SaveData.pack_state(), "skip", SaveData.highest_unlocked())
 	await _screen("cargo hold with loadout", func() -> void: packs.show_cargo(), 14)
 	packs._show_detail("skip")

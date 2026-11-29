@@ -224,7 +224,8 @@ func test_specials() -> void:
 	# Stage specials appear gradually.
 	check(Stages.specials_for(0).is_empty() and Stages.specials_for(1).is_empty(), "no specials on stages 1-2")
 	check(Stages.specials_for(2).has("bomb") and not Stages.specials_for(2).has("iron"), "bombs from stage 3")
-	check(Stages.specials_for(11).has("curse") and Stages.specials_for(11).has("iron"), "skulls by stage 12")
+	check(Stages.specials_for(12).has("curse") and Stages.specials_for(12).has("iron") and not Stages.specials_for(11).has("curse"), "skulls from stage 13")
+	check(Stages.specials_for(3).has("ammo") and not Stages.specials_for(2).has("ammo"), "crates from stage 4")
 	for i in Stages.TOTAL:
 		var total := 0
 		for k in Stages.specials_for(i):

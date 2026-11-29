@@ -152,11 +152,11 @@ static func specials_for(index: int) -> Dictionary:
 	var d := {}
 	if index >= 2:
 		d["bomb"] = 1 + index / 14 + tough
-	if index >= 4:
+	if index >= 3:  # one stage before the first elite rule (design/gdd/first-session.md)
 		d["ammo"] = 1 + index / 25
 	if index >= 7:
 		d["iron"] = 1 + index / 8 + tough
-	if index >= 11:
+	if index >= 12:  # one stage after the first new cards
 		d["curse"] = 1 + index / 14 + tough
 	if is_night(index):  # the night world is tougher: more iron barrels and cursed skulls
 		d["iron"] = int(d.get("iron", 0)) + 2 + (index - NIGHT_START) / 12
