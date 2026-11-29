@@ -121,7 +121,7 @@ func test_daily() -> void:
 
 ## design/gdd/boss-rules.md: rules, values and section 8.
 const BOSS_VALUES: Dictionary = {  # stage -> [rule, slack, 3-star turns, 2-star turns]
-	10: ["ghost", 0.62, 10, 12], 20: ["armor", 0.51, 13, 15], 30: ["curse", 0.26, 7, 9], 40: ["ghost", 0.16, 6, 8],
+	10: ["ghost", 0.62, 10, 12], 20: ["armor", 0.51, 14, 16], 30: ["curse", 0.26, 7, 9], 40: ["ghost", 0.16, 6, 8],
 	50: ["armor", 0.17, 10, 12], 60: ["curse", 0.15, 9, 11], 70: ["ghost", 0.08, 8, 10], 80: ["armor", 0.08, 7, 9],
 	90: ["curse", 0.01, 7, 9], 100: ["ghost", 0.08, 9, 11],
 }

@@ -70,8 +70,9 @@ and a night sea on the map with glowing islands and a "Night Seas" banner where 
 Some barrels in a picture are special: a **bomb** also smashes the 3x3 area around it (bombs chain), a **supply
 crate** gives a free 3-hit cannonball, an **iron barrel** takes two hits, and a **cursed skull** takes 2 hits off
 your next cannonball. They appear gradually (bombs from stage 3, crates 5, iron 8, skulls 12) and never make up
-more than a fifth of a picture, except on Powder Keg and Iron Hull stages where they may fill two fifths
-(`Stages.specials_for`). The card and shot previews account for them. The first time each effect actually happens in play, a pop-up
+more than a fifth of a picture, except on Powder Keg and Iron Hull stages and stages 51 and 76, where they may fill
+two fifths (`Stages.specials_for`). Stages 20, 51 and 76 get extra iron and skulls because they were far too easy
+(`Stages.EXTRA_SPECIALS`, `design/balance/outliers.md`). The card and shot previews account for them. The first time each effect actually happens in play, a pop-up
 explains it (green BUFF for bombs and crates, red DEBUFF for iron and skulls) and waits for a tap.
 
 ## Stages and progress
