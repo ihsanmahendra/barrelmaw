@@ -116,8 +116,8 @@ const SLACK_TABLE: Array = [0.65, 0.74, 0.49, 0.58, 0.33, 0.52, 0.48, 0.41, 0.41
 
 # Turn limits for 3 and 2 stars, from the same file: 3 stars is the median number of turns of a bot that reads
 # the card preview, 2 stars is its 80th percentile (and at least 2 turns more than 3 stars).
-const STAR3_TURNS: Array = [6, 6, 6, 7, 5, 7, 6, 7, 7, 10, 8, 9, 8, 10, 11, 8, 10, 10, 12, 13, 4, 5, 6, 7, 7, 7, 6, 7, 6, 7, 5, 5, 6, 6, 6, 6, 6, 7, 6, 6, 6, 6, 6, 6, 8, 6, 7, 8, 8, 10, 3, 3, 4, 5, 5, 5, 4, 5, 5, 9, 6, 5, 5, 5, 6, 5, 5, 5, 5, 8, 6, 5, 5, 6, 6, 6, 6, 6, 6, 7, 6, 6, 6, 6, 7, 6, 7, 6, 6, 7, 5, 7, 7, 7, 7, 7, 7, 8, 8, 9]
-const STAR2_TURNS: Array = [8, 8, 8, 9, 7, 9, 8, 9, 9, 12, 10, 11, 10, 12, 13, 10, 12, 12, 14, 15, 6, 7, 8, 9, 9, 9, 8, 9, 8, 9, 7, 7, 8, 8, 8, 8, 8, 9, 8, 8, 8, 8, 8, 8, 10, 8, 9, 10, 10, 12, 5, 5, 6, 7, 7, 7, 6, 7, 7, 11, 8, 7, 7, 7, 8, 7, 7, 7, 7, 10, 8, 7, 7, 8, 8, 8, 8, 8, 8, 9, 8, 8, 8, 8, 9, 8, 9, 8, 8, 9, 7, 9, 9, 9, 9, 9, 9, 10, 10, 11]
+const STAR3_TURNS: Array = [6, 6, 6, 7, 5, 7, 6, 7, 7, 10, 8, 9, 8, 10, 11, 8, 10, 10, 12, 14, 4, 5, 6, 7, 7, 7, 6, 7, 6, 7, 5, 5, 6, 6, 6, 6, 6, 7, 6, 6, 6, 6, 6, 6, 8, 6, 7, 8, 8, 10, 4, 3, 4, 5, 5, 5, 4, 5, 5, 9, 6, 5, 5, 5, 6, 5, 5, 5, 5, 8, 6, 5, 5, 6, 6, 7, 6, 6, 6, 7, 6, 6, 6, 6, 7, 6, 7, 6, 6, 7, 5, 7, 7, 7, 7, 7, 7, 8, 8, 9]
+const STAR2_TURNS: Array = [8, 8, 8, 9, 7, 9, 8, 9, 9, 12, 10, 11, 10, 12, 13, 10, 12, 12, 14, 16, 6, 7, 8, 9, 9, 9, 8, 9, 8, 9, 7, 7, 8, 8, 8, 8, 8, 9, 8, 8, 8, 8, 8, 8, 10, 8, 9, 10, 10, 12, 6, 5, 6, 7, 7, 7, 6, 7, 7, 11, 8, 7, 7, 7, 8, 7, 7, 7, 7, 10, 8, 7, 7, 8, 8, 9, 8, 8, 8, 9, 8, 8, 8, 8, 9, 8, 9, 8, 8, 9, 7, 9, 9, 9, 9, 9, 9, 10, 10, 11]
 
 
 ## Turn limit for 3 stars; falls back to a size-based guess if the table is short.
@@ -127,6 +127,16 @@ static func star3_turns(index: int) -> int:
 
 static func star2_turns(index: int) -> int:
 	return int(STAR2_TURNS[index]) if index < STAR2_TURNS.size() else 11 + index * 2 / 3
+
+
+# Stages the bots found far too easy (design/balance/outliers.md): extra barrels on top of the rules above,
+# keyed by stage number. Stages 51 and 76 already have the fewest cannonballs possible. Their star limits
+# were raised with them: change them together.
+const EXTRA_SPECIALS: Dictionary = {
+	20: {"iron": 6, "curse": 3},
+	51: {"iron": 4, "curse": 1},
+	76: {"iron": 10, "curse": 3},
+}
 
 
 ## How many special barrels of each kind a stage has. They appear gradually: bombs from stage 3,
@@ -154,6 +164,9 @@ static func specials_for(index: int) -> Dictionary:
 	# Never more than a fifth of the barrels are special: trim whichever kind has the most.
 	_trim_specials(d, maxi(1, cells / 5))
 	_apply_elite_rule(d, elite_modifier(index), cells)
+	var extra: Dictionary = EXTRA_SPECIALS.get(index + 1, {})
+	for kind in extra:
+		d[kind] = int(d.get(kind, 0)) + int(extra[kind])
 	return d
 
 

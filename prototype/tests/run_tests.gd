@@ -230,7 +230,7 @@ func test_specials() -> void:
 		for k in Stages.specials_for(i):
 			total += int(Stages.specials_for(i)[k])
 		var cells := _barrels(i)
-		var packed := ["keg", "iron"].has(Stages.elite_modifier(i))  # these rules may fill 40%
+		var packed := ["keg", "iron"].has(Stages.elite_modifier(i)) or [50, 75].has(i)  # these may fill 40%
 		var limit := cells * 2 / 5 if packed else cells / 4
 		check(total <= limit, "stage %d has too many specials (%d of %d cells)" % [i + 1, total, cells])
 
@@ -263,6 +263,13 @@ func test_elite_rules() -> void:
 		elif mod == "iron":
 			check(int(sp["iron"]) >= int(round(_barrels(i) * 0.25)), "stage %d: a quarter iron, got %d of %d" % [i + 1, sp["iron"], _barrels(i)])
 	check(count == 10, "ten elite stages, got %d" % count)
+	# The three outlier stages (design/balance/outliers.md): bombs, crates, iron, skulls and the star limits.
+	var fixed := {20: [3, 1, 10, 6, 14, 16], 51: [2, 2, 5, 3, 4, 6], 76: [3, 4, 13, 6, 7, 9]}
+	for stage in fixed:
+		var sp := Stages.specials_for(stage - 1)
+		var row: Array = fixed[stage]
+		check([sp.get("bomb", 0), sp.get("ammo", 0), sp.get("iron", 0), sp.get("curse", 0)] == row.slice(0, 4), "stage %d special counts, got %s" % [stage, str(sp)])
+		check(Stages.star3_turns(stage - 1) == row[4] and Stages.star2_turns(stage - 1) == row[5], "stage %d star limits" % stage)
 	var short_battle := Stages.new_battle(24, Stages.deck_for(24), 5)
 	check(short_battle.hand_size == 2 and short_battle.hand.size() == 2, "Short Hand offers 2 cards")
 	# Preview equals play on a stage of each rule, with its specials on the board.
@@ -293,13 +300,14 @@ func test_design_values() -> void:
 		check(int(PackConfig.chest(id).get("price", -1)) == int(economy["chest_prices"][id]), "chest price matches design: " + str(id))
 	var v: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join("rebalance-values.json")))
 	for i in Stages.TOTAL:
-		if not Stages.is_boss(i):  # boss values come from boss-rules.md instead (FeatureTests)
+		var changed := Stages.EXTRA_SPECIALS.has(i + 1)  # outliers.md replaced these stages' values
+		if not Stages.is_boss(i) and not changed:  # boss values come from boss-rules.md instead (FeatureTests)
 			check(is_equal_approx(Stages.slack(i), float(v["slack"][i])), "slack matches design, stage %d" % (i + 1))
 			check(Stages.star3_turns(i) == int(v["star3_turns"][i]) and Stages.star2_turns(i) == int(v["star2_turns"][i]), "star turns match design, stage %d" % (i + 1))
 		var row: Dictionary = v["stages"][str(i + 1)]
 		check(Stages.elite_modifier(i) == str(row.get("mod", "")), "elite rule matches design, stage %d" % (i + 1))
 		var sp := Stages.specials_for(i)
-		for kind in Board.SPECIALS:
+		for kind in Board.SPECIALS if not changed else []:
 			check(int(sp.get(kind, 0)) == int(row["specials"].get(kind, 0)), "stage %d %s count matches design" % [i + 1, kind])
 	print("  design values compared: ", dir)
 
