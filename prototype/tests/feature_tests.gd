@@ -24,6 +24,7 @@ func run() -> void:
 	test_play_log()
 	test_achievements()
 	test_voyage()
+	test_new_cards()
 	SaveData.reset()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveData.path))
 	SaveData.path = path
@@ -391,3 +392,72 @@ func test_voyage() -> void:
 	SaveData.reload_from_disk()
 	var week2 := SaveData.voyage("2026-12-07")
 	check(int(week2["hearts"]) == Voyage.hearts_for(202650) - 1, "a closed game keeps the heart spent")
+
+
+## design/gdd/new-cards.md.
+func test_new_cards() -> void:
+	var deck := ["skip", "skip", "skip", "skip", "skip", "skip"]
+	var b := Battle.new(["RRRR", "BBBB"], deck, 1.0, 3, 5)
+	b.queue = [{"color": "R", "ammo": 2}, {"color": "B", "ammo": 3}]
+	b.hand = ["anchor_drop"]
+	b.play_card(0)
+	check(b.board.count() == 4 and b.removed_last.size() == 4 and b.board.get_c(0, 0) == "R" and b.mods["ammo"] == 2, "Anchor Drop smashes the lowest row and adds 2 hits")
+	b = Battle.new(["RRRR"], deck, 1.0, 3, 5)
+	b.board.set_special(0, 0, "iron")
+	b.board.set_special(1, 0, "curse")
+	b.board.set_special(2, 0, "bomb")
+	b.hand = ["cooper"]
+	b.play_card(0)
+	check(b.board.get_special(0, 0) == "" and b.board.get_hp(0, 0) == 1 and b.board.get_special(1, 0) == "" and b.board.get_special(2, 0) == "bomb" and b.mods["ammo"] == 4,
+		"Cooper turns iron and skulls plain and leaves bombs")
+	b = Battle.new(["RRRRRRRR", "BBBB"], deck, 1.0, 3, 5)
+	b.queue = [{"color": "R", "ammo": 2}]
+	b.hand = ["powder_charge"]
+	b.play_card(0)
+	var bombs := 0
+	for k in b.board.cells.size():
+		if b.board.special[k] == "bomb":
+			bombs += 1
+			check(b.board.cells[k] == "R", "bombs only in the next color")
+	check(bombs == 4, "Powder Charge makes 4 bombs")
+	b = Battle.new(["RRRR", "BBBB"], deck, 1.0, 3, 5)
+	b.queue = [{"color": "B", "ammo": 2}, {"color": "R", "ammo": 3}]
+	b.hand = ["boomerang"]
+	b.play_card(0)
+	check(b.queue.size() == 3 and b.queue[2] == {"color": "B", "ammo": 5} and b.mods["ammo"] == 1, "Boomerang sends a 5-hit copy to the back")
+	# Preview equals play at every level, on real stages.
+	for id in Collection.CHEST_ONLY:
+		for level in range(1, 6):
+			for index in [40, 55, 79]:
+				var cards: Array = []
+				cards.resize(8)
+				cards.fill(id)
+				var live := Stages.new_battle(index, cards, 300 + level + index, {id: level})
+				for turn in 3:
+					if live.over:
+						break
+					var shown := live.preview_card(0)
+					live.play_card(0)
+					var after: Battle = shown["battle"]
+					check(live.board.cells == after.board.cells and live.board.special == after.board.special and live.board.hp == after.board.hp
+						and live.queue == after.queue and live.preview_targets() == shown["targets"], "preview equals play: %s level %d" % [id, level])
+					live.fire()
+	# Chest-only: droppable from stage 20, in the deck once owned, benchable.
+	SaveData.reset()
+	var st := SaveData.pack_state()
+	for id in Collection.CHEST_ONLY:
+		var rarity: String = GameData.cards[id]["rarity"]
+		check(not Collection.pools(19, GameData.cards, st)[rarity].has(id) and Collection.pools(20, GameData.cards, st)[rarity].has(id), "droppable from stage 20: " + id)
+		check(not Collection.unlocked_ids(100, GameData.cards, st).has(id) and not Stages.deck_for(Stages.TOTAL - 1).has(id), "not yet usable, never a stage unlock: " + id)
+	var plain := Collection.deck_with_equipped(Stages.deck_for(45), st, 46, GameData.cards)
+	var res := Collection.add_copy(st, "cooper", GameData.cards)
+	check(bool(res["new"]) and st["owned"].has("cooper") and Collection.spare_of(st, "cooper") == 0, "the first copy is the card")
+	Collection.add_copy(st, "cooper", GameData.cards)
+	check(Collection.spare_of(st, "cooper") == 1, "later copies are spares")
+	var deck_now := Collection.deck_with_equipped(Stages.deck_for(45), st, 46, GameData.cards)
+	check(deck_now.size() == plain.size() + 1 and deck_now.count("cooper") == 1, "an owned card joins the deck")
+	check(Collection.deck_with_equipped(deck_now, st, 46, GameData.cards) == deck_now, "retrying adds no second copy")
+	check(not Collection.bench(st, "boomerang", 40) and Collection.bench(st, "cooper", 40), "only an owned chest card can be benched")
+	check(not Collection.deck_with_equipped(deck_now, st, 46, GameData.cards).has("cooper"), "a benched chest card leaves the deck")
+	check(DailyHaul.new_battle("2026-11-30").hand.size() > 0 and not Stages.deck_for(DailyHaul.DECK_INDEX).has("cooper"), "Daily Haul and Voyage decks are unchanged")
+	SaveData.reset()

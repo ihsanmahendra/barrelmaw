@@ -821,7 +821,7 @@ func _show_detail(id: String) -> void:
 	inner.add_child(cv)
 	if not has:
 		var s := Collection.unlock_stage(id)
-		var why := Lang.t("Clear stage %d to unlock this card.") % (s - 1) if s > 1 else Lang.t("Only chests give this card. Clear stage %d, then find it in an Abyssal Vault.") % PackConfig.transcended_unlock_cleared()
+		var why := Lang.t("Clear stage %d to unlock this card.") % (s - 1) if s > 1 else (Lang.t("Only chests give this card. Clear stage %d, then find it in any chest.") % Collection.CHEST_UNLOCK if Collection.CHEST_ONLY.has(id) else Lang.t("Only chests give this card. Clear stage %d, then find it in an Abyssal Vault.") % PackConfig.transcended_unlock_cleared())
 		inner.add_child(m._label(why, 16, Color("8a3a2a"), HORIZONTAL_ALIGNMENT_CENTER, true, false))
 	else:
 		var need := Collection.need(st, id, GameData.cards)
@@ -871,7 +871,7 @@ func _show_detail(id: String) -> void:
 			var eq: Button = m._button("Equip in a Captain's Slot", do_equip, Color("6a4c93"))
 			_enable(eq, equipped.size() < slots)
 			inner.add_child(eq)
-	if has and Collection.bench_open(progress) and Stages.deck_for(Stages.TOTAL - 1).has(id):
+	if has and Collection.bench_open(progress) and Collection.benchable(st, id):
 		inner.add_child(_bench_button(id, st, progress))
 	inner.add_child(m._button("Close", _close_detail, WOOD))
 	panel.pivot_offset = Vector2(200, 300)

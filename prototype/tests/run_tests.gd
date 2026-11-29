@@ -80,7 +80,7 @@ func test_art_import() -> void:
 
 
 func test_data() -> void:
-	check(GameData.cards.size() >= 30 and GameData.cards.size() <= 40, "card count in 30-40, got %d" % GameData.cards.size())
+	check(GameData.cards.size() == 41, "37 cards and the four chest-only keepers, got %d" % GameData.cards.size())
 	check(GameData.pictures.size() == Stages.TOTAL, "20 pictures, one per stage")
 	for id in GameData.starter_deck:
 		check(GameData.cards.has(id), "starter card exists: " + str(id))
@@ -328,6 +328,8 @@ func test_unlocks() -> void:
 	for id in GameData.card_order:
 		if GameData.cards[id]["rarity"] == "transcended":
 			check(not seen.has(id), "Transcended cards are chest-only, not unlocked by stages: " + str(id))
+		elif Collection.CHEST_ONLY.has(id):
+			check(not seen.has(id), "the new keepers are chest-only too: " + str(id))
 		else:
 			stage_cards += 1
 	check(seen.size() == stage_cards, "starter deck plus unlocks cover all %d stage cards, got %d" % [stage_cards, seen.size()])

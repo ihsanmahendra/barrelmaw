@@ -451,6 +451,75 @@
    ]
   },
   {
+   "id": "cooper",
+   "name": "Cooper",
+   "rarity": "common",
+   "desc": "Iron barrels and skulls become plain; +4 hits",
+   "effects": [
+    {
+     "kind": "cleanse"
+    },
+    {
+     "kind": "ammo",
+     "n": 4
+    }
+   ],
+   "levels": [
+    [
+     {
+      "kind": "ammo",
+      "n": 1
+     }
+    ],
+    [],
+    [
+     {
+      "kind": "ammo",
+      "n": 1
+     }
+    ],
+    [
+     {
+      "kind": "ammo",
+      "n": 1
+     }
+    ]
+   ]
+  },
+  {
+   "id": "powder_charge",
+   "name": "Powder Charge",
+   "rarity": "common",
+   "desc": "Up to 4 plain barrels of the next color become bombs",
+   "effects": [
+    {
+     "kind": "powder",
+     "n": 4
+    }
+   ],
+   "levels": [
+    [
+     {
+      "kind": "ammo",
+      "n": 1
+     }
+    ],
+    [],
+    [
+     {
+      "kind": "ammo",
+      "n": 1
+     }
+    ],
+    [
+     {
+      "kind": "ammo",
+      "n": 1
+     }
+    ]
+   ]
+  },
+  {
    "id": "cross_strike",
    "name": "Cross Strike",
    "rarity": "rare",
@@ -810,6 +879,79 @@
     [
      {
       "kind": "clear_random",
+      "n": 1
+     }
+    ]
+   ]
+  },
+  {
+   "id": "anchor_drop",
+   "name": "Anchor Drop",
+   "rarity": "rare",
+   "desc": "Smash the lowest row, any color; +2 hits",
+   "effects": [
+    {
+     "kind": "clear_bottom"
+    },
+    {
+     "kind": "ammo",
+     "n": 2
+    }
+   ],
+   "levels": [
+    [
+     {
+      "kind": "ammo",
+      "n": 1
+     }
+    ],
+    [],
+    [
+     {
+      "kind": "ammo",
+      "n": 1
+     }
+    ],
+    [
+     {
+      "kind": "ammo",
+      "n": 1
+     }
+    ]
+   ]
+  },
+  {
+   "id": "boomerang",
+   "name": "Boomerang",
+   "rarity": "rare",
+   "desc": "A 5-hit copy of the next ball joins the back; +1 hit",
+   "effects": [
+    {
+     "kind": "boomerang",
+     "n": 5
+    },
+    {
+     "kind": "ammo",
+     "n": 1
+    }
+   ],
+   "levels": [
+    [
+     {
+      "kind": "ammo",
+      "n": 1
+     }
+    ],
+    [],
+    [
+     {
+      "kind": "ammo",
+      "n": 1
+     }
+    ],
+    [
+     {
+      "kind": "ammo",
       "n": 1
      }
     ]

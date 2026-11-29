@@ -341,6 +341,19 @@ func _apply(eff: Dictionary) -> void:
 			_clear_random(n)
 		"clear_color":
 			_clear_color(n)
+		"clear_bottom":
+			_clear_bottom()
+		"powder":
+			_powder(n)
+		"cleanse":  # every iron barrel and skull becomes a plain barrel
+			for k in board.cells.size():
+				if board.cells[k] != "" and board.special[k] in ["iron", "curse"]:
+					board.set_special(k % board.w, k / board.w, "")
+		"boomerang":  # a copy of the next cannonball, with n hits, joins the back of the queue
+			if not queue.is_empty():
+				var copy: Dictionary = queue[0].duplicate()
+				copy["ammo"] = n
+				queue.append(copy)
 		"chaos":
 			var pool := [
 				{"kind": "clear_random", "n": 6},
@@ -378,6 +391,34 @@ func _clear_color(n: int) -> void:
 		if pool.is_empty():
 			return
 		_remove_card(pool[0])
+
+
+## Smashes the lowest row that still has barrels, whatever their color. Specials trigger; iron only cracks.
+func _clear_bottom() -> void:
+	for y in range(board.h - 1, -1, -1):
+		var row: Array = []
+		for x in board.w:
+			if board.get_c(x, y) != "":
+				row.append(Vector2i(x, y))
+		if not row.is_empty():
+			for p in row:
+				_remove_card(p)
+			return
+
+
+## Up to n plain barrels of the next cannonball's color become bombs, chosen with the battle's generator.
+func _powder(n: int) -> void:
+	if queue.is_empty():
+		return
+	var plain: Array = []
+	for k in board.cells.size():
+		if board.cells[k] == queue[0]["color"] and board.special[k] == "":
+			plain.append(k)
+	for j in n:
+		if plain.is_empty():
+			return
+		var k: int = plain.pop_at(rng.randi_range(0, plain.size() - 1))
+		board.set_special(k % board.w, k / board.w, "bomb")
 
 
 ## Hits the barrel at p. Iron barrels lose one hit point and only break on the second hit. A barrel

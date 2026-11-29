@@ -418,6 +418,9 @@ func _ready() -> void:
 					battle.hand = Array(spec.split(",", false))
 				_seen_drawn = battle.drawn_total
 				_refresh()
+		for a in args:  # debug: --select=N previews that card of the hand
+			if a.begins_with("--select="):
+				_on_card_pressed(int(a.get_slice("=", 1)))
 		if args.has("--autoplay"):
 			await get_tree().create_timer(0.4).timeout
 			var pick := 0
@@ -1410,6 +1413,16 @@ func _apply_selection_visuals() -> void:
 		b.modulate = Color.WHITE if (chosen or selected < 0) else Color(0.78, 0.78, 0.78)
 
 
+## Barrels still standing whose special kind a card would change, as {cell: new kind}.
+func _changed_kinds(now: Battle, after: Battle) -> Dictionary:
+	var out := {}
+	var w := now.board.w
+	for k in now.board.cells.size():
+		if now.board.cells[k] != "" and after.board.cells[k] != "" and now.board.special[k] != after.board.special[k]:
+			out[Vector2i(k % w, k / w)] = after.board.special[k]
+	return out
+
+
 ## Shows the result of the selected card (or of no card) on the board, queue and hint line.
 func _update_preview() -> void:
 	if selected < 0 or selected >= battle.hand.size():
@@ -1419,9 +1432,10 @@ func _update_preview() -> void:
 		_update_hint(battle.preview_targets().size())
 		return
 	_preview = battle.preview_card(selected)
-	board_view.set_preview(_preview["targets"], _preview["card_removed"])
-	queue_view.set_battle(_preview["battle"])
 	var after: Battle = _preview["battle"]
+	var changed := _changed_kinds(battle, after)
+	board_view.set_preview(_preview["targets"], _preview["card_removed"], changed)
+	queue_view.set_battle(after)
 	_set_hint_symbol(after)
 	var parts: Array = []
 	if not after.queue.is_empty():
@@ -1429,6 +1443,14 @@ func _update_preview() -> void:
 		parts.append(Lang.t("%s hits %d (was %d)") % [color_name, _preview["hits_after"], _preview["hits_before"]])
 	if _preview["card_removed"].size() > 0:
 		parts.append(Lang.t("card smashes %d") % _preview["card_removed"].size())
+	var bombs := changed.values().count("bomb")
+	if bombs > 0:
+		parts.append(Lang.t("makes %d bomb%s") % [bombs, Lang.s(bombs)])
+	if changed.values().count("") > 0:
+		parts.append(Lang.t("turns %d plain") % changed.values().count(""))
+	for eff in CardLevels.effects_for(GameData.cards[battle.hand[selected]], battle.level_of(battle.hand[selected])):
+		if eff["kind"] == "boomerang" and after.queue.size() > battle.queue.size():
+			parts.append(Lang.t("adds %d hits at the back") % int(eff["n"]))
 	if _preview["drawn"] > 0:
 		parts.append(Lang.t("draws %d") % _preview["drawn"])
 	if after.plays_left > battle.plays_left - 1:

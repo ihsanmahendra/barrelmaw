@@ -46,6 +46,12 @@ static func normalize(st: Dictionary) -> Dictionary:
 	return st
 
 
+## Cards only chests give, apart from the Transcended ones (design/gdd/new-cards.md): found once stage
+## CHEST_UNLOCK is cleared; every stage deck holds the ones the player owns, unless benched.
+const CHEST_ONLY: Array = ["cooper", "powder_charge", "anchor_drop", "boomerang"]
+const CHEST_UNLOCK: int = 20
+
+
 static func level_of(st: Dictionary, id: String) -> int:
 	return clampi(int(st["level"].get(id, 1)), 1, PackConfig.max_level())
 
@@ -90,12 +96,18 @@ static func unlocked_ids(progress: int, catalog: Dictionary, st: Dictionary) -> 
 	return out
 
 
-## Unlocked cards grouped by rarity: {rarity: [ids]} with every rarity present.
+## Cards chests can give, grouped by rarity: {rarity: [ids]} with every rarity present. The unlocked cards,
+## and from CHEST_UNLOCK on the chest-only ones not found yet.
 static func pools(progress: int, catalog: Dictionary, st: Dictionary) -> Dictionary:
 	var out := {}
 	for r in PackConfig.data.get("rarities", []):
 		out[str(r)] = []
-	for id in unlocked_ids(progress, catalog, st):
+	var ids := unlocked_ids(progress, catalog, st)
+	if progress >= CHEST_UNLOCK:
+		for id in CHEST_ONLY:
+			if catalog.has(id) and not ids.has(id):
+				ids.append(id)
+	for id in ids:
 		var r := rarity_of(catalog, id)
 		if out.has(r):
 			out[r].append(id)
@@ -110,6 +122,10 @@ static func add_copy(st: Dictionary, id: String, catalog: Dictionary) -> Diction
 	if rarity == "transcended" and not st["owned"].has(id):
 		st["owned"][id] = true
 		st["level"][id] = 1
+		res["new"] = true
+		return res
+	if CHEST_ONLY.has(id) and not st["owned"].has(id):
+		st["owned"][id] = true  # the first copy is the card itself
 		res["new"] = true
 		return res
 	if level_of(st, id) >= PackConfig.max_level():
@@ -227,12 +243,17 @@ static func benched_cards(st: Dictionary) -> Array:
 	return out
 
 
+## Whether stage decks hold this card, so it can be benched: a stage card, or an owned chest-only card.
+static func benchable(st: Dictionary, id: String) -> bool:
+	return Stages.deck_for(Stages.TOTAL - 1).has(id) or (CHEST_ONLY.has(id) and st["owned"].has(id))
+
+
 ## Benches a stage card. Refused before the unlock, for a fourth card, twice, or for a card no stage deck has.
 static func bench(st: Dictionary, id: String, progress: int) -> bool:
 	var list := benched_cards(st)
 	if not bench_open(progress) or list.has(id) or list.size() >= BENCH_LIMIT:
 		return false
-	if not Stages.deck_for(Stages.TOTAL - 1).has(id):
+	if not benchable(st, id):
 		return false
 	list.append(id)
 	st["benched"] = list
@@ -258,11 +279,16 @@ static func without_benched(deck: Array, st: Dictionary) -> Array:
 	return out
 
 
-## The deck for a stage: the stage deck without any Transcended card, plus the equipped ones.
+## The deck for a stage: the stage deck, with the owned chest-only cards that are not benched, without any
+## Transcended card, plus the equipped ones. Safe to apply again to its own result.
 static func deck_with_equipped(deck: Array, st: Dictionary, progress: int, catalog: Dictionary) -> Array:
 	var out: Array = []
 	for id in deck:
-		if not (catalog.has(str(id)) and rarity_of(catalog, str(id)) == "transcended"):
+		if not (CHEST_ONLY.has(str(id)) or (catalog.has(str(id)) and rarity_of(catalog, str(id)) == "transcended")):
+			out.append(id)
+	var benched := benched_cards(st)
+	for id in CHEST_ONLY:
+		if catalog.has(id) and st["owned"].has(id) and not benched.has(id):
 			out.append(id)
 	out.append_array(equipped_cards(st, progress, catalog))
 	return out

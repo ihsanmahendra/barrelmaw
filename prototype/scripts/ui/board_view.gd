@@ -56,6 +56,7 @@ const STAMP_SLAM: float = 0.3
 var preview: Array = []
 ## Cells a card being previewed would remove itself (shown crossed out in orange).
 var card_preview: Array = []
+var kind_preview: Dictionary = {}  # Vector2i -> special kind a previewed card gives that barrel ("" is plain)
 
 # Shot sequence state.
 var _shots: Array = []  # launch, land, from, to, color, cells, anchor, index, kind, launched, landed
@@ -130,9 +131,10 @@ func play_strike(rule: String) -> void:
 	set_process(true)
 
 
-func set_preview(cells: Array, from_card: Array = []) -> void:
+func set_preview(cells: Array, from_card: Array = [], changed: Dictionary = {}) -> void:
 	preview = cells
 	card_preview = from_card
+	kind_preview = changed
 	set_process(true)
 	_overlay.queue_redraw()
 	queue_redraw()
@@ -314,7 +316,7 @@ func _process(delta: float) -> void:
 			alive_blasts.append(bl)
 	_blasts = alive_blasts
 	var animating := _seq_active or _strike_t >= 0.0 or _cel >= 0.0 or not (_flashes.is_empty() and _parts.is_empty() and _popups.is_empty() and _rings.is_empty() and _blasts.is_empty()) or _shake > 0.0
-	var pulsing := not (preview.is_empty() and card_preview.is_empty()) or _has_specials()
+	var pulsing := not (preview.is_empty() and card_preview.is_empty() and kind_preview.is_empty()) or _has_specials()
 	_apply_shake()
 	if animating or _was_animating:  # once more after the last effect, to clear it
 		_fx.queue_redraw()
@@ -619,6 +621,8 @@ func _draw_overlay() -> void:
 	for y in bd.h:
 		for x in bd.w:
 			var kind := bd.get_special(x, y)
+			if kind_preview.has(Vector2i(x, y)):
+				kind = kind_preview[Vector2i(x, y)]  # what the previewed card turns this barrel into
 			if kind != "" and not _held.has(Vector2i(x, y)):
 				SpecialArt.draw_cached(_overlay, origin + (Vector2(x, y) + Vector2(0.5, 0.5)) * cs, _icon_size(cs, kind), kind, bd.get_hp(x, y), now)
 				if Prefs.color_symbols():
@@ -631,7 +635,7 @@ func _draw_overlay() -> void:
 				ColorSymbols.draw_on_barrel(_overlay, ColorSymbols.letter_of(_pending[pc][1]), _cell_rect(pc.x, pc.y, cs, origin), true)
 	if _strike_t >= 0.0:
 		_draw_strike(cs, origin)
-	if _seq_active or _strike_t >= 0.0 or not _held.is_empty() or (preview.is_empty() and card_preview.is_empty()):
+	if _seq_active or _strike_t >= 0.0 or not _held.is_empty() or (preview.is_empty() and card_preview.is_empty() and kind_preview.is_empty()):
 		_overlay.draw_set_transform(Vector2.ZERO)
 		return
 	if not preview.is_empty():
@@ -642,6 +646,14 @@ func _draw_overlay() -> void:
 		_outline.set_corner_radius_all(int(cs * 0.3))
 		for c in preview:
 			_outline.draw(canvas, _cell_rect(c.x, c.y, cs, origin).grow(1.0))
+	if not kind_preview.is_empty():  # barrels that change kind: a green ring
+		var pulse3 := 0.65 + 0.35 * sin(float(Time.get_ticks_msec()) / 150.0)
+		_outline.bg_color = Color(0.3, 1.0, 0.55, 0.12 * pulse3)
+		_outline.set_border_width_all(4)
+		_outline.border_color = Color(0.35, 1.0, 0.55, pulse3)
+		_outline.set_corner_radius_all(int(cs * 0.3))
+		for c in kind_preview:
+			_outline.draw(canvas, _cell_rect(c.x, c.y, cs, origin).grow(-1.0))
 	if not card_preview.is_empty():
 		var pulse2 := 0.65 + 0.35 * sin(float(Time.get_ticks_msec()) / 140.0)
 		for c in card_preview:

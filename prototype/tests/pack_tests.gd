@@ -174,6 +174,9 @@ func test_no_impossible_pulls() -> void:
 		var allowed := {}
 		for id in Collection.unlocked_ids(progress, catalog, st):
 			allowed[id] = true
+		if progress >= Collection.CHEST_UNLOCK:
+			for id in Collection.CHEST_ONLY:
+				allowed[id] = true
 		var pools := Collection.pools(progress, catalog, st)
 		var rng := _rng(progress + 1)
 		for chest in PackConfig.chests:
