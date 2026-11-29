@@ -22,6 +22,7 @@ func run() -> void:
 	test_album()
 	test_loadout()
 	test_play_log()
+	test_achievements()
 	SaveData.reset()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveData.path))
 	SaveData.path = path
@@ -257,3 +258,82 @@ func test_play_log() -> void:
 	check(PlayLog.export_text().begins_with("stage,result,turns"), "the copied text starts with a header")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PlayLog.path))
 	PlayLog.path = path
+
+
+## design/gdd/achievements.md section 8: each condition, paid once, old saves claim the "save" posters.
+func test_achievements() -> void:
+	SaveData.reset()
+	var total := 0
+	for p in Achievements.POSTERS:
+		total += int(p[3])
+		check(not Achievements.claimable(p[0]), "nothing to claim on a new save: " + str(p[0]))
+	check(Achievements.POSTERS.size() == 20 and total == 1860, "twenty posters worth 1,860 Doubloons")
+	SaveData.record(0, 1)
+	check(Achievements.claimable("first_blood") and Achievements.waiting(), "first_blood")
+	for k in range(1, 10):
+		SaveData.record(k, 3)
+	check(Achievements.progress("clean_sweep") == Vector2i(9, 10), "nine in a row is not enough")
+	SaveData.record(10, 3)
+	check(Achievements.claimable("clean_sweep"), "clean_sweep")
+	var groups := {"elite_hunter": Stages.ELITE_RULES.keys(), "kraken_slayer": [20, 50, 80], "tide_turner": [10, 40, 70, 100],
+		"skull_collector": [30, 60, 90], "day_captain": [50], "night_captain": [100]}
+	for id in groups:
+		SaveData.reset()
+		var numbers: Array = groups[id]
+		for n in numbers:
+			check(not Achievements.claimable(id), "not before the last stage: " + str(id))
+			SaveData.record(int(n) - 1, 1)
+		check(Achievements.claimable(id), str(id))
+	SaveData.reset()
+	for k in Stages.TOTAL:
+		SaveData.record(k, 3)
+	check(Achievements.claimable("perfectionist"), "perfectionist")
+	var st := SaveData.pack_state()
+	st["level"]["power_shot"] = 3
+	check(Achievements.claimable("smith") and not Achievements.claimable("master_smith"), "smith at level 3")
+	st["level"]["power_shot"] = 5
+	check(Achievements.claimable("master_smith"), "master_smith")
+	for id in GameData.card_order:
+		if GameData.cards[id]["rarity"] == "transcended":
+			check(not Achievements.claimable("treasure_keeper"), "not with a Transcended card missing")
+			st["owned"][id] = true
+	check(Achievements.claimable("treasure_keeper"), "treasure_keeper")
+	for day in 30:
+		SaveData.note_daily_win("2026-11-%02d" % (day + 1))
+		SaveData.note_daily_win("2026-11-%02d" % (day + 1))
+		if day == 5:
+			check(not Achievements.claimable("regular"), "six days are not seven")
+	check(SaveData.daily_wins() == 30 and Achievements.claimable("regular") and Achievements.claimable("devoted"), "daily wins count once per date")
+	var b := Battle.new(["R".repeat(50)], ["skip", "skip", "skip", "skip", "skip", "skip"], 1.0, 3, 7)
+	b.removed_last = []
+	for k in 14:
+		b.removed_last.append(Vector2i(k, 0))
+	b.events_last = [{"kind": "bomb"}, {"kind": "bomb"}]
+	Achievements.note_shot(b)
+	check(not SaveData.deed("broadsider") and not SaveData.deed("powder_monkey"), "14 barrels and 2 bombs are not enough")
+	b.removed_last.append(Vector2i(14, 0))
+	b.events_last.append({"kind": "bomb"})
+	Achievements.note_shot(b)
+	check(SaveData.deed("broadsider") and SaveData.deed("powder_monkey") and not SaveData.deed("plunderer"), "broadsider and powder monkey")
+	for k in range(15, 40):
+		b.removed_last.append(Vector2i(k, 0))
+	Achievements.note_shot(b)
+	check(SaveData.deed("plunderer"), "plunderer")
+	b.queue = [{"color": "R", "ammo": 9}]
+	Achievements.note_win(b, 9, 0)
+	check(not SaveData.deed("frugal") and not SaveData.deed("no_cards") and not SaveData.deed("last_gasp"), "stage 10 does not count for no cards")
+	b.queue = [{"color": "R", "ammo": 10}]
+	Achievements.note_win(b, 10, 1)
+	check(SaveData.deed("frugal") and not SaveData.deed("no_cards"), "frugal; a played card spoils no cards")
+	b.last_shot_used = true
+	Achievements.note_win(b, 10, 0)
+	check(SaveData.deed("no_cards") and SaveData.deed("last_gasp"), "no_cards and last_gasp")
+	var gold := int(SaveData.pack_state()["doubloons"])
+	check(Achievements.claim("frugal") == 40 and Achievements.claim("frugal") == 0, "paid once")
+	SaveData.reload_from_disk()
+	check(Achievements.claim("frugal") == 0 and int(SaveData.pack_state()["doubloons"]) == gold + 40, "and still once after a reload")
+	SaveData.set_debug_unlock(true)
+	SaveData.reset()
+	SaveData.set_debug_unlock(true)
+	check(not Achievements.claimable("day_captain"), "debug unlock earns no poster")
+	SaveData.set_debug_unlock(false)

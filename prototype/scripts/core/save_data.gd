@@ -22,6 +22,7 @@ const LAST_SHOT_FREE_PER_DAY: int = 1
 
 static var _daily: Dictionary = {}  # Daily Haul: date -> {first, best, paid} (see DailyHaul.record)
 static var _menu: Dictionary = {}  # menu buttons shown and introduced so far (see MenuReveal)
+static var _deeds: Dictionary = {}  # Wanted Posters deeds done, and "daily_wins": the dates of won Daily Hauls
 static var _stuck: Dictionary = {}  # losses in a row: {stage, losses, previewed}
 
 
@@ -62,6 +63,9 @@ static func _ensure_loaded() -> void:
 		# Save from before card packs: existing players get the Welcome Aboard crates once.
 		Rewards.migrate(_packs, tutorial_done or not _stars.is_empty())
 		save()
+	var deeds: Variant = cfg.get_value("progress", "deeds", {})
+	if deeds is Dictionary:
+		_deeds = deeds
 	var stuck: Variant = cfg.get_value("progress", "stuck", {})
 	if stuck is Dictionary:
 		_stuck = stuck
@@ -98,6 +102,7 @@ static func save() -> void:
 	cfg.set_value("progress", "last_shot_count", _last_shot_count)
 	cfg.set_value("progress", "daily_haul", _daily)
 	cfg.set_value("progress", "menu", _menu)
+	cfg.set_value("progress", "deeds", _deeds)
 	cfg.set_value("progress", "stuck", _stuck)
 	cfg.set_value("progress", "specials_seen", _specials_seen)
 	var seen_out := {}
@@ -226,6 +231,33 @@ static func daily_finish(date: String, result: Dictionary) -> int:
 	return pay
 
 
+static func deed(id: String) -> bool:
+	_ensure_loaded()
+	return _deeds.has(id)
+
+
+static func note_deed(id: String) -> void:
+	_ensure_loaded()
+	if not _deeds.has(id):
+		_deeds[id] = true
+		save()
+
+
+## Counts a won Daily Haul, once for each date.
+static func note_daily_win(date: String) -> void:
+	_ensure_loaded()
+	var dates: Array = _deeds.get("daily_wins", [])
+	if not dates.has(date):
+		dates.append(date)
+		_deeds["daily_wins"] = dates
+		save()
+
+
+static func daily_wins() -> int:
+	_ensure_loaded()
+	return (_deeds.get("daily_wins", []) as Array).size()
+
+
 static func menu_flag(name: String) -> bool:
 	_ensure_loaded()
 	return _menu.has(name)
@@ -324,6 +356,7 @@ static func reload_from_disk() -> void:
 	_daily = {}
 	_menu = {}
 	_stuck = {}
+	_deeds = {}
 	tutorial_done = false
 	debug_unlock = false
 	_packs = {}
@@ -343,6 +376,7 @@ static func reset() -> void:
 	_daily = {}
 	_menu = {}
 	_stuck = {}
+	_deeds = {}
 	tutorial_done = false
 	debug_unlock = false
 	_loaded = true

@@ -70,6 +70,7 @@ var packs: PackScreens  # Treasury, chest opening, Cargo Hold, Port Market
 var daily: DailyScreens
 var album: AlbumScreen  # Captain's Log
 var _previewed: bool = false  # a card was previewed in this attempt
+var _cards_played: int = 0  # cards played in this attempt (for a Wanted Poster)
 var _hint_bubble: Array = []  # the "tap a card" bubble over the hand, while it shows
 var _attempt: PlayLog  # the attempt the play log follows (null when it is off or no stage is being played)
 var _daily_date: String = ""  # set while a Daily Haul battle is on the screen (the date it belongs to)
@@ -172,6 +173,9 @@ func _ready() -> void:
 		print("GIFTPLAY deck=", _stage_deck.size(), " base=", base, " has_blast=", _stage_deck.has("blast"), " pending_after=", SaveData.pending_gift())
 		_begin_stage(1, Stages.deck_for(1))
 		print("GIFTPLAY second stage deck=", _stage_deck.size(), " base=", Stages.deck_for(1).size())
+		return
+	if args.has("--posters"):  # debug: the Wanted Posters tab
+		album.show_posters()
 		return
 	if args.has("--album"):  # debug: the Captain's Log (--page=N picks a page)
 		var p := -1
@@ -802,7 +806,7 @@ func _menu_features() -> HBoxContainer:
 	log_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	log_btn.custom_minimum_size = Vector2(0, 52)
 	log_btn.add_theme_font_size_override("font_size", 21)
-	if Album.waiting(SaveData.pack_state(), SaveData.best_stars()):
+	if Album.waiting(SaveData.pack_state(), SaveData.best_stars()) or Achievements.waiting():
 		_add_red_dot(log_btn)
 	row.add_child(log_btn)
 	for b in row.get_children():
@@ -1062,6 +1066,8 @@ func _begin_daily(date: String) -> void:
 	stage = DailyHaul.stage_index(date)
 	_prev_best = 0
 	battle = DailyHaul.new_battle(date)
+	_cards_played = 0
+	_previewed = false
 	_build_battle_screen(Lang.t("Daily Haul  -  %s") % Lang.t(Stages.picture(stage)["name"]))
 	_attempt = PlayLog.start("daily", battle, not SaveData.daily_entry(date).is_empty())
 
@@ -1085,6 +1091,7 @@ func _begin_stage(index: int, deck: Array) -> void:
 	_build_battle_screen(Stages.title(index))
 	_attempt = PlayLog.start(str(index + 1), battle, _prev_best > 0)
 	_previewed = false
+	_cards_played = 0
 	if SaveData.wants_preview_hint(index):
 		_bubble(hand_box, "Tap a card to see what it will do", _hint_bubble)
 	if gift != "":
@@ -1397,6 +1404,7 @@ func _confirm_card() -> void:
 	queue_view.set_battle(battle)
 	_play_ghost(i, played)
 	battle.play_card(i)
+	_cards_played += 1
 	if _attempt != null:
 		_attempt.cards_played += 1
 	var rarity: String = GameData.cards[played]["rarity"]
@@ -1418,6 +1426,8 @@ func _on_fire_pressed() -> void:
 	if _attempt != null and battle.cards_played_turn == 0:
 		_attempt.cards_skipped += 1
 	battle.fire()
+	if not tutorial:
+		Achievements.note_shot(battle)
 	_after_action("fire")
 
 
@@ -1695,6 +1705,8 @@ func _on_battle_over() -> void:
 	if _daily_date != "":  # no stars, stage rewards or Last Shot: only the day's score
 		var result := DailyHaul.result_of(battle)
 		var paid := SaveData.daily_finish(_daily_date, result)
+		if battle.won:
+			SaveData.note_daily_win(_daily_date)
 		_log_attempt("win" if battle.won else "loss")
 		sfx.play("reward" if battle.won else "lose")
 		daily.show_result(_daily_date, result, paid)
@@ -1705,6 +1717,7 @@ func _on_battle_over() -> void:
 	if battle.won:
 		var stars_earned := battle.star_rating()
 		var before_stars := SaveData.record(stage, stars_earned)
+		Achievements.note_win(battle, stage, _cards_played)
 		_last_rewards = Rewards.stage_clear(SaveData.pack_state(), stage, before_stars, stars_earned, SaveData.best_stars(), SaveData.today())
 		SaveData.save()
 	show_stage_result(battle.won)

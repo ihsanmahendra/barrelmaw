@@ -25,12 +25,12 @@ func default_page() -> int:
 
 
 func show(p: int = -1) -> void:
-	page = default_page() if p < 0 else clampi(p, 0, Album.pages() - 1)
 	var stars := SaveData.best_stars()
-	var box: VBoxContainer = m._new_screen(6)
-	var ribbon := RibbonLabel.new("Captain's Log", 38)
-	ribbon.custom_minimum_size = Vector2(0, 84)
-	box.add_child(ribbon)
+	if p < 0 and not Album.waiting(SaveData.pack_state(), stars) and Achievements.waiting():
+		show_posters()  # the red dot on the menu was for a poster
+		return
+	page = default_page() if p < 0 else clampi(p, 0, Album.pages() - 1)
+	var box := _header(false)
 	box.add_child(_tabs(stars))
 
 	var panel := PanelContainer.new()
@@ -57,10 +57,110 @@ func show(p: int = -1) -> void:
 	scroll.wire(grid)
 
 	box.add_child(_rewards(stars))
+	_back_button(box)
+
+
+## The ribbon and the two tabs, "Pictures" and "Wanted Posters".
+func _header(posters: bool) -> VBoxContainer:
+	var box: VBoxContainer = m._new_screen(6)
+	var ribbon := RibbonLabel.new("Captain's Log", 38)
+	ribbon.custom_minimum_size = Vector2(0, 66)  # the tab row below needs the room
+	box.add_child(ribbon)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	box.add_child(row)
+	for on_posters in [false, true]:
+		var tab: Button = m._button("Wanted Posters" if on_posters else "Pictures",
+			func() -> void: show_posters() if on_posters else show(page), Color("ef476f") if on_posters == posters else m.WOOD)
+		tab.name = "tab_posters" if on_posters else "tab_pictures"
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab.custom_minimum_size = Vector2(0, 42)
+		tab.add_theme_font_size_override("font_size", 19)
+		var dot := Achievements.waiting() if on_posters else Album.waiting(SaveData.pack_state(), SaveData.best_stars())
+		if dot:
+			m._add_red_dot(tab)
+		row.add_child(tab)
+	return box
+
+
+func _back_button(box: VBoxContainer) -> void:
 	var back: Button = m._button("Back", m.show_menu, m.WOOD)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	back.custom_minimum_size = Vector2(240, 54)
 	box.add_child(back)
+
+
+## Wanted Posters: every goal, how far along it is, and a button where the reward is waiting.
+func show_posters() -> void:
+	var box := _header(true)
+	var done := 0
+	for p in Achievements.POSTERS:
+		if Achievements.claimed(p[0]):
+			done += 1
+	box.add_child(m._label(Lang.t("Claimed %d of %d") % [done, Achievements.POSTERS.size()], 17, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true))
+	var scroll := DragScroll.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 6)
+	scroll.add_child(list)
+	for p in Achievements.POSTERS:
+		list.add_child(_poster_row(p))
+	scroll.wire(list)
+	_back_button(box)
+
+
+func _poster_row(p: Array) -> PanelContainer:
+	var id: String = p[0]
+	var done := Achievements.claimed(id)
+	var plate := PanelContainer.new()
+	plate.name = "poster_" + id
+	plate.mouse_filter = Control.MOUSE_FILTER_PASS
+	var fill := Color(0.2, 0.12, 0.07, 0.94) if not done else Color(0.16, 0.2, 0.12, 0.9)
+	plate.add_theme_stylebox_override("panel", UiKit.panel_style(fill, Color("a8743f"), 3, 14))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	row.mouse_filter = Control.MOUSE_FILTER_PASS
+	plate.add_child(row)
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.add_theme_constant_override("separation", 0)
+	words.mouse_filter = Control.MOUSE_FILTER_PASS
+	row.add_child(words)
+	words.add_child(m._label(p[1], 19, UiKit.GOLD, HORIZONTAL_ALIGNMENT_LEFT, true, false))
+	var goal: Label = m._label(p[2], 14, UiKit.CREAM, HORIZONTAL_ALIGNMENT_LEFT, false, false)
+	goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	words.add_child(goal)
+	if Achievements.claimable(id):
+		var claim: Button = m._button("+%d" % p[3], func() -> void: _claim_poster(id), Color("2a9d8f"))
+		claim.name = "claim"
+		claim.custom_minimum_size = Vector2(112, 46)
+		claim.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		claim.add_theme_font_size_override("font_size", 20)
+		claim.mouse_filter = Control.MOUSE_FILTER_PASS
+		row.add_child(claim)
+	else:
+		var side := VBoxContainer.new()
+		side.custom_minimum_size = Vector2(112, 0)
+		side.alignment = BoxContainer.ALIGNMENT_CENTER
+		side.mouse_filter = Control.MOUSE_FILTER_PASS
+		row.add_child(side)
+		var at := Achievements.progress(id)
+		side.add_child(m._label(Lang.t("claimed") if done else "%d / %d" % [at.x, at.y], 16, Color("9be08a") if done else UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true, false))
+		if not done:
+			side.add_child(m._label(Lang.t("%d Doubloons") % p[3], 12, Color("b9a98a"), HORIZONTAL_ALIGNMENT_CENTER, false, false))
+	return plate
+
+
+func _claim_poster(id: String) -> void:
+	var paid := Achievements.claim(id)
+	if paid <= 0:
+		return
+	m.sfx.play("reward")
+	show_posters()
+	m._toast(Lang.t("+%d Doubloons") % paid, 2.0)
 
 
 func _tabs(stars: Array) -> HBoxContainer:
@@ -71,7 +171,7 @@ func _tabs(stars: Array) -> HBoxContainer:
 		b.text = str(p + 1)
 		b.focus_mode = Control.FOCUS_NONE
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size = Vector2(0, 46)
+		b.custom_minimum_size = Vector2(0, 42)
 		b.add_theme_font_override("font", UiKit.bold_font())
 		b.add_theme_font_size_override("font_size", 18)
 		var fill := Color("ef476f") if p == page else (NIGHT_PLATE if p * Album.PAGE_SIZE >= Stages.NIGHT_START else DAY_PLATE)
@@ -95,7 +195,7 @@ func _tabs(stars: Array) -> HBoxContainer:
 func _tile(index: int, best: int) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(0, 112)  # ten pictures fit a 540 x 960 screen
+	b.custom_minimum_size = Vector2(0, 105)  # ten pictures fit a 540 x 960 screen
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
 		b.add_theme_stylebox_override(state, StyleBoxEmpty.new())

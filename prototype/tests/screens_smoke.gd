@@ -98,6 +98,7 @@ func _initialize() -> void:
 	await _color_symbols(main)
 	await _first_session(main)
 	await _indonesian(main)
+	await _posters(main)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://smoke_save.cfg"))
 	print("Screens smoke test failures: ", failures)
 	quit(1 if failures > 0 else 0)
@@ -318,6 +319,46 @@ func _indonesian(main: Control) -> void:
 	await process_frame
 	Lang.set_language("en")
 	check(Lang.t("Play") == "Play", "and back to English")
+	main.show_menu()
+	await process_frame
+
+
+## design/gdd/achievements.md: the screen builds, claims pay, and a battle records its deeds.
+func _posters(main: Control) -> void:
+	SaveData.reset()
+	MenuReveal.show_all()
+	for k in 10:
+		SaveData.record(k, 3)
+	for p in Album.pages():
+		for kind in Album.KINDS:
+			Album.claim(SaveData.pack_state(), p, kind, SaveData.best_stars())
+	main.show_menu()
+	await process_frame
+	await process_frame
+	main.album.show()
+	await process_frame
+	var claim: Button = null
+	for n in main.screen.find_children("poster_first_blood", "PanelContainer", true, false):
+		claim = n.find_child("claim", true, false)
+	check(claim != null, "with only a poster waiting, the Log opens on the posters")
+	var before := int(SaveData.pack_state()["doubloons"])
+	if claim != null:
+		claim.pressed.emit()
+		await process_frame
+	check(int(SaveData.pack_state()["doubloons"]) == before + 20, "claiming First Blood pays 20")
+	main._begin_stage(11, Stages.deck_for(11))
+	await process_frame
+	await process_frame
+	if main._intro_open != null:
+		main._intro_closed.emit()
+		await process_frame
+	main.battle.board.cells.fill("")
+	main.battle.board.cells[0] = main.battle.queue[0]["color"]
+	main.battle.queue.append({"color": "R", "ammo": 12})
+	main._on_fire_pressed()
+	main._on_battle_over()
+	await process_frame
+	check(main.battle.won and SaveData.deed("no_cards"), "a win without a card is noted")
 	main.show_menu()
 	await process_frame
 
