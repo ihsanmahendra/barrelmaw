@@ -77,6 +77,8 @@ var board_view: BoardView
 var queue_view: QueueView
 var hand_box: HBoxContainer
 var hint_label: Label
+var _hint_symbol: Control  # the next cannonball's color symbol, beside the hint (Color symbols setting)
+var _hint_letter: String = ""
 var hud: HudView
 var draw_icon: PileIcon
 var discard_icon: PileIcon
@@ -114,6 +116,10 @@ func _ready() -> void:
 	daily = DailyScreens.new(self)
 	album = AlbumScreen.new(self)
 	var args := OS.get_cmdline_user_args()
+	if args.has("--symbols"):  # debug: color symbols on, without touching the player's own settings
+		Prefs.path = "user://debug_prefs.cfg"
+		Prefs.forget()
+		Prefs.set_value("color_symbols", true)
 	for a in args:  # debug: --safe=left,top,right,bottom pretends the phone keeps that space (viewport units)
 		if a.begins_with("--safe="):
 			var v := a.get_slice("=", 1).split(",")
@@ -870,6 +876,8 @@ func _add_howto_rows(inner: VBoxContainer) -> void:
 		row.add_child(art)
 		step_index += 1
 		inner.add_child(row)
+	inner.add_child(_label("Colors hard to tell apart? Turn on Color symbols in Settings or the pause menu.", 15,
+		Color("6b4a2f"), HORIZONTAL_ALIGNMENT_CENTER, false, false))
 
 
 func show_howto() -> void:
@@ -1047,7 +1055,19 @@ func _build_battle_screen(title: String) -> void:
 	hint_label = _label("", 16, GOLD, HORIZONTAL_ALIGNMENT_CENTER, false, false)
 	hint_label.custom_minimum_size = Vector2(0, 46)
 	hint_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	hint_panel.add_child(hint_label)
+	hint_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var hint_row := HBoxContainer.new()
+	hint_row.add_theme_constant_override("separation", 4)
+	_hint_symbol = Control.new()
+	_hint_symbol.custom_minimum_size = Vector2(26, 26)
+	_hint_symbol.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_hint_symbol.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint_symbol.visible = false
+	var symbol_box := _hint_symbol
+	_hint_symbol.draw.connect(func() -> void: ColorSymbols.draw(symbol_box, _hint_letter, symbol_box.size / 2.0, 10.0))
+	hint_row.add_child(_hint_symbol)
+	hint_row.add_child(hint_label)
+	hint_panel.add_child(hint_row)
 	info_row.add_child(hint_panel)
 	discard_icon = PileIcon.new()
 	discard_icon.caption = "Discard"
@@ -1136,7 +1156,20 @@ func _update_status() -> void:
 
 
 ## Two plain lines: what the next shot does, and what to do now.
+## Shows the color symbol of the cannonball the hint talks about; none for a wild one, or with symbols off.
+func _set_hint_symbol(shown: Battle) -> void:
+	if _hint_symbol == null or not is_instance_valid(_hint_symbol):
+		return
+	_hint_letter = ""
+	if Prefs.color_symbols() and not shown.over and not shown.queue.is_empty() and not shown.mods["wild"] \
+			and not bool(shown.queue[0].get("wild", false)):
+		_hint_letter = shown.queue[0]["color"]
+	_hint_symbol.visible = _hint_letter != ""
+	_hint_symbol.queue_redraw()
+
+
 func _update_hint(will_hit: int) -> void:
+	_set_hint_symbol(battle)
 	if battle.over or battle.queue.is_empty():
 		hint_label.text = ""
 		return
@@ -1229,6 +1262,7 @@ func _update_preview() -> void:
 	board_view.set_preview(_preview["targets"], _preview["card_removed"])
 	queue_view.set_battle(_preview["battle"])
 	var after: Battle = _preview["battle"]
+	_set_hint_symbol(after)
 	var parts: Array = []
 	if not after.queue.is_empty():
 		var color_name := "Any color" if after.mods["wild"] else String(COLOR_NAMES.get(after.queue[0]["color"], "Matching"))
@@ -1992,6 +2026,7 @@ func _options_show(view: String) -> void:
 		music.refresh()
 		music_btn.text = "Music: On" if Music.enabled else "Music: Off")
 	inner.add_child(music_btn)
+	inner.add_child(_symbols_button())
 	inner.add_child(_button("How to play", func() -> void: _options_show("howto"), Color("3a6ea5")))
 	inner.add_child(_button("Restart " + ("practice" if tutorial else "stage"), _options_restart, WOOD))
 	var quit := _button("Quit to menu" if tutorial or _daily_date != "" else "Quit to map", func() -> void: pass, WOOD)
@@ -2190,6 +2225,7 @@ func _build_settings(inner: VBoxContainer) -> void:
 		music.refresh()
 		music_btn.text = "Music: On" if Music.enabled else "Music: Off")
 	inner.add_child(music_btn)
+	inner.add_child(_symbols_button())
 	inner.add_child(_button("How to play", func() -> void:
 		_close_options()
 		show_howto(), Color("3a6ea5")))
@@ -2209,6 +2245,22 @@ func _build_settings(inner: VBoxContainer) -> void:
 			show_menu())
 	inner.add_child(reset)
 	inner.add_child(_button("Close", _close_options))
+
+
+## The "Color symbols" switch; the board and queue change at once.
+func _symbols_button() -> Button:
+	var b := _button("Color symbols: On" if Prefs.color_symbols() else "Color symbols: Off", func() -> void: pass, Color("2a9d8f"))
+	b.pressed.connect(func() -> void:
+		Prefs.set_value("color_symbols", not Prefs.color_symbols())
+		b.text = "Color symbols: On" if Prefs.color_symbols() else "Color symbols: Off"
+		if not _on_menu and battle != null and board_view != null and is_instance_valid(board_view):
+			board_view.redraw_all()
+			queue_view.queue_redraw()
+			if selected >= 0:
+				_update_preview()
+			else:
+				_set_hint_symbol(battle))
+	return b
 
 
 ## Playtests only (the address ends with ?playtest): the switch for the local play log and the button that

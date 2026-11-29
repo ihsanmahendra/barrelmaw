@@ -14,6 +14,8 @@ func check(cond: bool, msg: String) -> void:
 func _initialize() -> void:
 	GameData.ensure_loaded()
 	SaveData.path = "user://smoke_save.cfg"
+	Prefs.path = "user://smoke_prefs.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Prefs.path))
 	SaveData.reset()
 	SaveData.tutorial_done = true
 	for k in 62:
@@ -91,6 +93,7 @@ func _initialize() -> void:
 	await _album(main)
 	await _loadout(main)
 	await _play_log(main)
+	await _color_symbols(main)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://smoke_save.cfg"))
 	print("Screens smoke test failures: ", failures)
 	quit(1 if failures > 0 else 0)
@@ -133,6 +136,30 @@ func _play_log(main: Control) -> void:
 	PlayLog.set_on(false)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PlayLog.path))
 	PlayLog.path = "user://playlog.cfg"
+
+
+## design/accessibility/color-symbols.md: off by default, changes the battle at once, survives a restart.
+func _color_symbols(main: Control) -> void:
+	check(not Prefs.color_symbols(), "color symbols are off by default")
+	main._begin_stage(0, Stages.deck_for(0))
+	await process_frame
+	check(not main._hint_symbol.visible, "no hint symbol while off")
+	var button: Button = main._symbols_button()
+	button.pressed.emit()
+	await process_frame
+	await process_frame
+	check(Prefs.color_symbols() and main._hint_symbol.visible, "switching on shows the symbols at once")
+	Prefs.forget()
+	check(Prefs.color_symbols(), "the setting survives a restart")
+	for letter in GameData.palette:
+		check(ColorSymbols.ORDER.contains(letter) and ColorSymbols.letter_of(GameData.color_of(letter)) == letter,
+			"every palette color has a symbol: " + letter)
+	button.pressed.emit()
+	check(not Prefs.color_symbols() and not main._hint_symbol.visible, "switching off hides them")
+	button.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Prefs.path))
+	main.show_menu()
+	await process_frame
 
 
 func _lose_with(main: Control, barrels: int) -> void:
