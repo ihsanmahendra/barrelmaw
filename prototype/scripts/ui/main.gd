@@ -2168,12 +2168,6 @@ func _build_settings(inner: VBoxContainer) -> void:
 	inner.add_child(_button("How to play", func() -> void:
 		_close_options()
 		show_howto(), Color("3a6ea5")))
-	var dbg := _button("Debug: all stages open" if SaveData.debug_unlock else "Debug: off", func() -> void: pass, Color("8e54d9") if SaveData.debug_unlock else Color("5a4a6a"))
-	dbg.pressed.connect(func() -> void:
-		SaveData.set_debug_unlock(not SaveData.debug_unlock)
-		dbg.text = "Debug: all stages open" if SaveData.debug_unlock else "Debug: off"
-		_set_button_color(dbg, Color("8e54d9") if SaveData.debug_unlock else Color("5a4a6a")))
-	inner.add_child(dbg)
 	var reset := _button("Reset progress", func() -> void: pass, WOOD)
 	var armed := [false]
 	reset.pressed.connect(func() -> void:

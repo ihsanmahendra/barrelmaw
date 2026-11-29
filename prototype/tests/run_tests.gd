@@ -362,6 +362,12 @@ func test_save_data() -> void:
 	check(SaveData.is_unlocked(99) and SaveData.highest_unlocked() == 0, "debug mode opens every stage")
 	SaveData.set_debug_unlock(false)
 	check(not SaveData.is_unlocked(99), "debug mode off locks them again")
+	var old := ConfigFile.new()  # a save from a build that still had the debug button switched on
+	old.load(SaveData.path)
+	old.set_value("progress", "debug_unlock", true)
+	old.save(SaveData.path)
+	SaveData.reload_from_disk()
+	check(not SaveData.is_unlocked(99), "an old save with debug on is locked again")
 	SaveData.record(0, 2)
 	check(SaveData.stars(0) == 2 and SaveData.is_unlocked(1) and not SaveData.is_unlocked(2), "clearing a stage unlocks the next")
 	SaveData.record(0, 1)

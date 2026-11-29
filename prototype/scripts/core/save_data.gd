@@ -7,7 +7,8 @@ static var path: String = "user://save.cfg"
 static var _stars: Dictionary = {}  # stage index -> best stars (1-3); missing means not cleared
 static var _loaded: bool = false
 static var tutorial_done: bool = false
-## Debug mode: every stage can be opened, so the whole map can be explored. Saved with the progress.
+## Debug mode: every stage can be opened. Only for tests and tools; players cannot reach it and it is never
+## saved, so a save that had it switched on in an older build is locked again.
 static var debug_unlock: bool = false
 static var _specials_seen: Dictionary = {}  # kind -> true once the first-time explanation was shown
 static var _gift_date: String = ""  # date (YYYY-MM-DD) the daily gift was last claimed
@@ -33,7 +34,6 @@ static func _ensure_loaded() -> void:
 		Rewards.migrate(_packs, false)  # a brand new player gets no welcome gift, the daily crate starts it
 		return
 	tutorial_done = bool(cfg.get_value("progress", "tutorial_done", false))
-	debug_unlock = bool(cfg.get_value("progress", "debug_unlock", false))
 	_gift_date = str(cfg.get_value("progress", "gift_date", ""))
 	_gift_card = str(cfg.get_value("progress", "gift_card", ""))
 	_last_shot_date = str(cfg.get_value("progress", "last_shot_date", ""))
@@ -65,7 +65,6 @@ static func _ensure_loaded() -> void:
 static func save() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("progress", "tutorial_done", tutorial_done)
-	cfg.set_value("progress", "debug_unlock", debug_unlock)
 	var out := {}
 	for k in _stars:
 		out[str(k)] = _stars[k]
@@ -216,7 +215,6 @@ static func mark_special_seen(kind: String) -> void:
 static func set_debug_unlock(on: bool) -> void:
 	_ensure_loaded()
 	debug_unlock = on
-	save()
 
 
 static func mark_tutorial_done() -> void:
