@@ -69,6 +69,7 @@ var _menu_stage: PirateStage
 var packs: PackScreens  # Treasury, chest opening, Cargo Hold, Port Market
 var daily: DailyScreens
 var album: AlbumScreen  # Captain's Log
+var _attempt: PlayLog  # the attempt the play log follows (null when it is off or no stage is being played)
 var _daily_date: String = ""  # set while a Daily Haul battle is on the screen (the date it belongs to)
 var _last_rewards: Dictionary = {}  # what the latest win paid (Doubloons and chests), for the results screen
 var screen: Control
@@ -506,6 +507,7 @@ func _draw_gear() -> void:
 
 
 func _new_screen(separation: int = 12) -> VBoxContainer:
+	_log_attempt("quit")  # leaving an unfinished battle; a finished one was logged before its results screen
 	highlight.clear()
 	_close_options()
 	_close_offer()
@@ -948,6 +950,7 @@ func _begin_daily(date: String) -> void:
 	_prev_best = 0
 	battle = DailyHaul.new_battle(date)
 	_build_battle_screen("Daily Haul  -  %s" % Stages.picture(stage)["name"])
+	_attempt = PlayLog.start("daily", battle, not SaveData.daily_entry(date).is_empty())
 
 
 func _begin_stage(index: int, deck: Array) -> void:
@@ -967,6 +970,7 @@ func _begin_stage(index: int, deck: Array) -> void:
 	_prev_best = SaveData.stars(index)
 	battle = Stages.new_battle(index, deck, randi(), _battle_levels())
 	_build_battle_screen(Stages.title(index))
+	_attempt = PlayLog.start(str(index + 1), battle, _prev_best > 0)
 	if gift != "":
 		_toast("Gift card added to your deck: %s" % String(GameData.cards[gift]["name"]), 3.5)
 	var rule := Stages.elite_modifier(index)
@@ -1184,6 +1188,8 @@ func _on_card_pressed(i: int) -> void:
 		if allowed == "" or (allowed != "*" and allowed != battle.hand[i]):
 			return
 	sfx.play("click", 1.2)
+	if _attempt != null and selected != i:
+		_attempt.previews += 1
 	_select(-1 if selected == i else i)
 
 
@@ -1247,6 +1253,8 @@ func _confirm_card() -> void:
 	queue_view.set_battle(battle)
 	_play_ghost(i, played)
 	battle.play_card(i)
+	if _attempt != null:
+		_attempt.cards_played += 1
 	var rarity: String = GameData.cards[played]["rarity"]
 	sfx.play("card", 1.0 + 0.08 * ["common", "rare", "epic", "legendary", "transcended"].find(rarity))
 	if rarity == "epic" or rarity == "legendary" or rarity == "transcended":
@@ -1263,6 +1271,8 @@ func _on_fire_pressed() -> void:
 		return
 	if tutorial and not TUTORIAL_STEPS[tut_step]["fire"]:
 		return
+	if _attempt != null and battle.cards_played_turn == 0:
+		_attempt.cards_skipped += 1
 	battle.fire()
 	_after_action("fire")
 
@@ -1274,6 +1284,8 @@ func _after_action(kind: String) -> void:
 	var origin := _shooter_origin()
 	var strikes: Array = battle.strike_last.duplicate() if kind == "fire" else []
 	if not strikes.is_empty():
+		if _attempt != null:
+			_attempt.boss_strikes += 1
 		board_view.hold_strike(strikes)  # the board shows them only when the strike plays
 	var duration := board_view.play_shots(origin)
 	_deal_delay = duration * 0.6
@@ -1475,6 +1487,8 @@ func _deal_cards(cards: Array, wait: float = 0.0) -> void:
 	await get_tree().process_frame  # wait for the container to lay the cards out
 	if wait > 0.0:
 		await get_tree().create_timer(wait).timeout
+	if not is_instance_valid(draw_icon):
+		return  # the player left the battle while waiting
 	var origin := draw_icon.global_position + draw_icon.size / 2.0
 	for k in cards.size():
 		var raw: Variant = cards[k]
@@ -1536,6 +1550,7 @@ func _on_battle_over() -> void:
 	if _daily_date != "":  # no stars, stage rewards or Last Shot: only the day's score
 		var result := DailyHaul.result_of(battle)
 		var paid := SaveData.daily_finish(_daily_date, result)
+		_log_attempt("win" if battle.won else "loss")
 		sfx.play("reward" if battle.won else "lose")
 		daily.show_result(_daily_date, result, paid)
 		return
@@ -1548,6 +1563,15 @@ func _on_battle_over() -> void:
 		_last_rewards = Rewards.stage_clear(SaveData.pack_state(), stage, before_stars, stars_earned, SaveData.best_stars(), SaveData.today())
 		SaveData.save()
 	show_stage_result(battle.won)
+
+
+## Ends the followed attempt, if any, with one line in the play log.
+func _log_attempt(result: String) -> void:
+	if _attempt == null:
+		return
+	var attempt := _attempt
+	_attempt = null
+	attempt.finish(result, battle)
 
 
 # ---------- Last Shot ----------
@@ -1843,6 +1867,7 @@ func show_unlock(index: int) -> void:
 
 ## Result after a stage: stars and stats on a win, retry options on a loss.
 func show_stage_result(won: bool) -> void:
+	_log_attempt("win" if won else "loss")
 	var box := _new_screen()
 	box.add_child(ResultArt.new(won))
 	if not won and beach != null:
@@ -2168,6 +2193,8 @@ func _build_settings(inner: VBoxContainer) -> void:
 	inner.add_child(_button("How to play", func() -> void:
 		_close_options()
 		show_howto(), Color("3a6ea5")))
+	if PlayLog.offered():
+		inner.add_child(_play_log_row())
 	var reset := _button("Reset progress", func() -> void: pass, WOOD)
 	var armed := [false]
 	reset.pressed.connect(func() -> void:
@@ -2182,6 +2209,26 @@ func _build_settings(inner: VBoxContainer) -> void:
 			show_menu())
 	inner.add_child(reset)
 	inner.add_child(_button("Close", _close_options))
+
+
+## Playtests only (the address ends with ?playtest): the switch for the local play log and the button that
+## copies it.
+func _play_log_row() -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	var toggle := _button("Play log: On" if PlayLog.is_on() else "Play log: Off", func() -> void: pass, Color("2a9d8f"))
+	toggle.pressed.connect(func() -> void:
+		PlayLog.set_on(not PlayLog.is_on())
+		toggle.text = "Play log: On" if PlayLog.is_on() else "Play log: Off")
+	var copy := _button("Copy log", func() -> void: pass, Color("3a6ea5"))
+	copy.pressed.connect(func() -> void:
+		DisplayServer.clipboard_set(PlayLog.export_text())
+		copy.text = "Copied: %d" % PlayLog.lines().size())
+	for b in [toggle, copy]:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", 20)
+		row.add_child(b)
+	return row
 
 
 ## Doubloons and chests the stage just paid, as rows on the results panel.

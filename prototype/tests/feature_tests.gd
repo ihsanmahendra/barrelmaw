@@ -21,6 +21,7 @@ func run() -> void:
 	test_boss_rules()
 	test_album()
 	test_loadout()
+	test_play_log()
 	SaveData.reset()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveData.path))
 	SaveData.path = path
@@ -232,3 +233,27 @@ func test_loadout() -> void:
 	check(not Collection.bench(st, "maelstrom", 100), "chest-only cards use the Captain's Slot instead")
 	Collection.bench(st, "skip", 40)
 	check(DailyHaul.new_battle("2026-11-27").draw_pile.size() + 3 == 34, "the daily keeps the full deck")
+
+
+## design/research/playtest-plan.md 3.2.
+func test_play_log() -> void:
+	var path := PlayLog.path
+	PlayLog.path = "user://feature_test_playlog.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PlayLog.path))
+	check(not PlayLog.is_on() and PlayLog.lines().is_empty(), "the play log starts off and empty")
+	check(PlayLog.start("1", _lost(8), false) == null, "no attempt is followed while off")
+	PlayLog.set_on(true)
+	check(PlayLog.is_on(), "the switch survives a reload")
+	var b := _lost(8)
+	var attempt := PlayLog.start("7", b, true)
+	attempt.finish("loss", b)
+	var f := PlayLog.lines()[0].split(",")
+	check(f.size() == PlayLog.FIELDS.size() and f[0] == "7" and f[1] == "loss" and f[4] == "8" and f[13] == "1",
+		"the line holds the fields in order")
+	for i in PlayLog.MAX + 5:
+		PlayLog.append(str(i))
+	var all := PlayLog.lines()
+	check(all.size() == PlayLog.MAX and all[all.size() - 1] == str(PlayLog.MAX + 4), "only the last 500 lines are kept")
+	check(PlayLog.export_text().begins_with("stage,result,turns"), "the copied text starts with a header")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PlayLog.path))
+	PlayLog.path = path

@@ -90,9 +90,49 @@ func _initialize() -> void:
 	await _boss(main)
 	await _album(main)
 	await _loadout(main)
+	await _play_log(main)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://smoke_save.cfg"))
 	print("Screens smoke test failures: ", failures)
 	quit(1 if failures > 0 else 0)
+
+
+## design/research/playtest-plan.md 3.2: every finished attempt adds exactly one line while the log is on.
+func _play_log(main: Control) -> void:
+	PlayLog.path = "user://smoke_playlog.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PlayLog.path))
+	main._begin_stage(0, Stages.deck_for(0))
+	await process_frame
+	check(main._attempt == null and PlayLog.lines().is_empty(), "nothing is logged while the switch is off")
+	main.show_menu()
+	PlayLog.set_on(true)
+	main._begin_stage(0, Stages.deck_for(0))
+	await process_frame
+	main._on_card_pressed(0)
+	main._on_fire_pressed()  # plays the previewed card
+	while main.busy:  # the player cannot leave while the card is still animating
+		await process_frame
+	main.show_map(0)
+	await process_frame
+	var lines := PlayLog.lines()
+	check(lines.size() == 1, "leaving a battle logs it once")
+	if lines.size() == 1:
+		var f := lines[0].split(",")
+		check(f.size() == PlayLog.FIELDS.size() and f[0] == "1" and f[1] == "quit" and f[6] == "1" and f[8] == "1",
+			"a quit line has every field: " + lines[0])
+	main.busy = false
+	main._begin_stage(0, Stages.deck_for(0))
+	await process_frame
+	main.battle.board.cells.fill("")
+	main.battle._check_end()
+	main._on_battle_over()
+	await process_frame
+	main.show_menu()
+	await process_frame
+	lines = PlayLog.lines()
+	check(lines.size() == 2 and lines[1].split(",")[1] == "win", "a win logs one line and the menu adds none")
+	PlayLog.set_on(false)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PlayLog.path))
+	PlayLog.path = "user://playlog.cfg"
 
 
 func _lose_with(main: Control, barrels: int) -> void:
