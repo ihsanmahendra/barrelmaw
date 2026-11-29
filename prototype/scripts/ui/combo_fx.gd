@@ -63,16 +63,16 @@ func _draw() -> void:
 		draw_texture_rect(disc, Rect2(at - r - Vector2.ONE, (r + Vector2.ONE) * 2.0), false, Color(0.55, 0.33, 0.05, fade))
 		draw_texture_rect(disc, Rect2(at - r + Vector2.ONE, (r - Vector2.ONE) * 2.0), false, Color(1.0, 0.82, 0.25, fade))
 	var font := UiKit.bold_font()
-	var count_text := "%d barrels" % barrels
+	var count_text := Lang.t("%d barrels") % barrels
 	if tier == 3:
 		_draw_stamp(font, mid, count_text, fade)
 		return
 	var fs := 44 if tier == 1 else 50
-	while font.get_string_size(TEXT[tier], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > size.x - 20.0 and fs > 22:
+	while font.get_string_size(Lang.t(TEXT[tier]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > size.x - 20.0 and fs > 22:
 		fs -= 2
 	var grow := lerpf(0.5, 1.0, pop) + 0.12 * sin(pop * PI)
 	draw_set_transform(mid, deg_to_rad(-6.0), Vector2(grow, grow))
-	_centered(font, TEXT[tier], 0.0, fs, Color("fff6dd") if tier == 1 else Color("ffd166"), fade)
+	_centered(font, Lang.t(TEXT[tier]), 0.0, fs, Color("fff6dd") if tier == 1 else Color("ffd166"), fade)
 	_centered(font, count_text, 42.0, 26, Color("fff6dd"), fade)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
@@ -93,11 +93,11 @@ func _draw_stamp(font: Font, mid: Vector2, count_text: String, fade: float) -> v
 	sb.shadow_size = 10
 	draw_style_box(sb, box)
 	var fs := 60
-	while font.get_string_size(TEXT[3], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > width - 30.0 and fs > 24:
+	while font.get_string_size(Lang.t(TEXT[3]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > width - 30.0 and fs > 24:
 		fs -= 2
 	var red := Color(0.82, 0.13, 0.2, fade)
-	var tw := font.get_string_size(TEXT[3], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	draw_string(font, Vector2(-tw / 2.0, 14.0), TEXT[3], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, red)
+	var tw := font.get_string_size(Lang.t(TEXT[3]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	draw_string(font, Vector2(-tw / 2.0, 14.0), Lang.t(TEXT[3]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, red)
 	var cw := font.get_string_size(count_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
 	draw_string(font, Vector2(-cw / 2.0, 46.0), count_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, red)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

@@ -36,7 +36,7 @@ func _draw() -> void:
 	var txt := str(count)
 	var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
 	draw_string(font, badge + Vector2(-tw / 2.0, 6.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, UiKit.CREAM)
-	var cw := ThemeDB.fallback_font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+	var cw := ThemeDB.fallback_font.get_string_size(Lang.t(caption), HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
 	var cp := Vector2((size.x - cw) / 2.0, size.y - 3.0)
-	draw_string_outline(ThemeDB.fallback_font, cp, caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 5, Color(0.1, 0.06, 0.03, 0.9))
-	draw_string(ThemeDB.fallback_font, cp, caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UiKit.CREAM)
+	draw_string_outline(ThemeDB.fallback_font, cp, Lang.t(caption), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 5, Color(0.1, 0.06, 0.03, 0.9))
+	draw_string(ThemeDB.fallback_font, cp, Lang.t(caption), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UiKit.CREAM)

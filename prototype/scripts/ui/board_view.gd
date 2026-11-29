@@ -365,7 +365,8 @@ func _step_sequence() -> void:
 
 
 ## Floating text. A new one that would print over an older one starts above it instead.
-func _add_popup(pos: Vector2, text: String, fs: int, color: Color) -> void:
+func _add_popup(pos: Vector2, source: String, fs: int, color: Color) -> void:
+	var text := Lang.t(source)
 	var at := pos
 	var moved := true
 	while moved:
@@ -399,11 +400,11 @@ func _special_effect(ev: Dictionary, cs: float, origin: Vector2) -> void:
 			_add_popup(pos + Vector2(0, -cs * 0.4), "BOOM!", 30, Color("ff9a3c"))
 		"ammo":
 			_burst(pos, Color("ffd166"), cs * 1.2, 10)
-			_add_popup(pos + Vector2(0, -cs * 0.4), "+%d hits" % int(ev["amount"]), 30, Color("ffd166"))
+			_add_popup(pos + Vector2(0, -cs * 0.4), Lang.t("+%d hits") % int(ev["amount"]), 30, Color("ffd166"))
 		"curse":
 			_burst(pos, Color("8e3fd6"), cs * 1.2, 10)
 			_shake = maxf(_shake, 5.0)
-			_add_popup(pos + Vector2(0, -cs * 0.4), "-%d hits" % int(ev["amount"]), 30, Color("c77dff"))
+			_add_popup(pos + Vector2(0, -cs * 0.4), Lang.t("-%d hits") % int(ev["amount"]), 30, Color("c77dff"))
 		"iron":
 			_burst(pos, Color("b9c0d4"), cs, 6)
 			_add_popup(pos + Vector2(0, -cs * 0.3), "CLANG!", 22, Color("d6dbe8"))

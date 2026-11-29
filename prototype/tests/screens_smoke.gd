@@ -16,6 +16,7 @@ func _initialize() -> void:
 	SaveData.path = "user://smoke_save.cfg"
 	Prefs.path = "user://smoke_prefs.cfg"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Prefs.path))
+	Prefs.set_value("language", "en")  # the checks read English text
 	SaveData.reset()
 	SaveData.tutorial_done = true
 	for k in 62:
@@ -96,6 +97,7 @@ func _initialize() -> void:
 	await _play_log(main)
 	await _color_symbols(main)
 	await _first_session(main)
+	await _indonesian(main)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://smoke_save.cfg"))
 	print("Screens smoke test failures: ", failures)
 	quit(1 if failures > 0 else 0)
@@ -246,6 +248,76 @@ func _first_session(main: Control) -> void:
 	check(main._stuck_advice(44).begins_with("Stuck?"), "advice after four losses")
 	SaveData.note_attempt(44, true, true)
 	check(SaveData.losses_in_row(44) == 0, "a win starts over")
+	main.show_menu()
+	await process_frame
+
+
+## design/localization/indonesian.md: the whole file is usable, and the game builds its text in either language.
+func _placeholders(text: String) -> Array:
+	var out: Array = []
+	var re := RegEx.create_from_string("%[sd]")
+	for m in re.search_all(text):
+		out.append(m.get_string())
+	return out
+
+
+func _indonesian(main: Control) -> void:
+	var strings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Lang.FILE))["strings"]
+	for key in strings:
+		check(_placeholders(key) == _placeholders(strings[key]), "same %s and %d in the translation of: " + key)
+	for id in GameData.card_order:
+		check(strings.has(GameData.cards[id]["desc"]), "card description translated: " + id)
+		check(str(strings.get(GameData.cards[id]["desc"], "")).length() <= 62, "translation fits on a card: " + id)
+		check(not strings.has(GameData.cards[id]["name"]), "card names stay English: " + id)
+	for i in Stages.TOTAL:
+		check(strings.has(Stages.picture(i)["name"]), "picture name translated: " + str(Stages.picture(i)["name"]))
+	for kept in ["Barrelmaw", "Ghost Tide", "Iron Kraken", "Skull Storm", "Powder Keg", "Iron Hull", "Short Hand"]:
+		check(not strings.has(kept), "kept in English: " + kept)
+	check(Lang.t("Play") == "Play" and Lang.num(2000) == "2000" and Lang.s(2) == "s", "English by choice")
+	Lang.set_language("id")
+	check(Lang.t("Play") == "Main" and Lang.num(1234567) == "1.234.567" and Lang.s(2) == "", "Indonesian words and numbers")
+	check(Lang.t("Not a known line") == "Not a known line", "a missing line stays English")
+	check(DailyScreens.date_words("2026-11-27", true) == "Jumat, 27 November", "dates in Indonesian")
+	check(Stages.title(0) == "Stage 1  -  Hati", "stage title in Indonesian")
+	# Build every kind of screen once: a bad format string would print a script error.
+	main.show_menu()
+	await process_frame
+	main.show_map(10)
+	await process_frame
+	main._open_popup(9)
+	await process_frame
+	main._close_popup()
+	main._begin_stage(9, Stages.deck_for(9))
+	await process_frame
+	await process_frame
+	if main._intro_open != null:
+		main._intro_closed.emit()
+		await process_frame
+	main._on_card_pressed(0)
+	await process_frame
+	check(main.hint_label.text.begins_with("Intip: "), "preview line in Indonesian: " + main.hint_label.text)
+	main.battle.pruned_balls_last = [{"color": "R", "ammo": 2}, {"color": "B", "ammo": 1}]
+	main._announce_removed_balls()
+	check(main._removed_note.contains("merah atau biru"), "removed note in Indonesian: " + main._removed_note)
+	main.show_stage_result(true)
+	await process_frame
+	main.show_stage_result(false)
+	await process_frame
+	main.packs.show_treasury()
+	await process_frame
+	main.packs.show_market()
+	await process_frame
+	main.packs.show_cargo()
+	await process_frame
+	main.packs._show_detail("power_shot")
+	await process_frame
+	main.packs._close_detail()
+	main.daily.show_start()
+	await process_frame
+	main.album.show()
+	await process_frame
+	Lang.set_language("en")
+	check(Lang.t("Play") == "Play", "and back to English")
 	main.show_menu()
 	await process_frame
 

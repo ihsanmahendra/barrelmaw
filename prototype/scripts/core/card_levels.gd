@@ -56,11 +56,11 @@ static func bonus_text(card: Dictionary, level: int) -> String:
 	var t := bonus_totals(card, level)
 	var parts: Array = []
 	if int(t["hits"]) > 0:
-		parts.append("+%d hit%s" % [t["hits"], "" if int(t["hits"]) == 1 else "s"])
+		parts.append(Lang.t("+%d hit%s") % [t["hits"], Lang.s(int(t["hits"]))])
 	if int(t["barrels"]) > 0:
-		parts.append("+%d barrel%s" % [t["barrels"], "" if int(t["barrels"]) == 1 else "s"])
+		parts.append(Lang.t("+%d barrel%s") % [t["barrels"], Lang.s(int(t["barrels"]))])
 	if int(t["cards"]) > 0:
-		parts.append("+%d card%s" % [t["cards"], "" if int(t["cards"]) == 1 else "s"])
+		parts.append(Lang.t("+%d card%s") % [t["cards"], Lang.s(int(t["cards"]))])
 	return ", ".join(parts)
 
 
@@ -83,12 +83,12 @@ static func step_text(card: Dictionary, level: int) -> String:
 	var barrels := int(now["barrels"]) - int(before["barrels"])
 	var cards := int(now["cards"]) - int(before["cards"])
 	if hits > 0:
-		parts.append("+%d hit%s" % [hits, "" if hits == 1 else "s"])
+		parts.append(Lang.t("+%d hit%s") % [hits, Lang.s(hits)])
 	if barrels > 0:
-		parts.append("+%d barrel%s" % [barrels, "" if barrels == 1 else "s"])
+		parts.append(Lang.t("+%d barrel%s") % [barrels, Lang.s(barrels)])
 	if cards > 0:
-		parts.append("+%d card%s" % [cards, "" if cards == 1 else "s"])
-	return ", ".join(parts) if not parts.is_empty() else "No bonus"
+		parts.append(Lang.t("+%d card%s") % [cards, Lang.s(cards)])
+	return ", ".join(parts) if not parts.is_empty() else Lang.t("No bonus")
 
 
 static func _has_double(card: Dictionary) -> bool:

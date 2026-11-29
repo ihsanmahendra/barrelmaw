@@ -65,7 +65,7 @@ static func draw(c: CanvasItem, rect: Rect2, card: Dictionary) -> void:
 		_barrel_burst(c, mid + Vector2(-20, 0), [BALL_BLUE, BALL_YELLOW, BALL_RED])
 		_number(c, mid + Vector2(15, 11 if ammo == 0 else 4), "x%d" % count, 28)
 		if ammo > 0:
-			_number(c, mid + Vector2(17, 20), "+%d hit" % ammo, 14)
+			_number(c, mid + Vector2(17, 20), Lang.t("+%d hit") % ammo, 14)
 	elif kinds.has("chaos"):
 		_die(c, mid, 25.0)
 		_sparkle(c, mid + Vector2(-37, -9), 8.0, FIRE_LIGHT)

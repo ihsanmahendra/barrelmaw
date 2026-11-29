@@ -25,9 +25,9 @@ func set_state(shots_fired: int, p_striking: bool) -> void:
 
 func words() -> String:
 	if striking:
-		return "strikes now"
+		return Lang.t("strikes now")
 	var left := Battle.STRIKE_EVERY - done
-	return "strikes in %d shot%s" % [left, "" if left == 1 else "s"]
+	return Lang.t("strikes in %d shot%s") % [left, Lang.s(left)]
 
 
 func _process(_delta: float) -> void:

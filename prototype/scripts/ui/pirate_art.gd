@@ -70,6 +70,7 @@ static func draw_pirate(c: CanvasItem, origin: Vector2, s: float, t: float, reco
 ## Comic speech bubble above the pirate's head with a shouted word. life goes 1 -> 0 over the shout:
 ## it pops in at the start and fades near the end.
 static func draw_shout_bubble(c: CanvasItem, origin: Vector2, s: float, life: float, text: String, base: Transform2D = Transform2D.IDENTITY, color: Color = Color(0.84, 0.16, 0.22)) -> void:
+	text = Lang.t(text)
 	var rect := _pirate_rect(origin, s)
 	var head := rect.position + Vector2(0.45 * rect.size.x, 0.14 * rect.size.y)
 	var pop := 1.0 + 0.35 * clampf((life - 0.8) / 0.2, 0.0, 1.0)

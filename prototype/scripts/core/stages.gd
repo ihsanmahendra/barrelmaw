@@ -227,7 +227,7 @@ static func picture(index: int) -> Dictionary:
 static func title(index: int) -> String:
 	var rule := elite_name(index)
 	var tag := "  BOSS" if is_boss(index) else ("  " + rule.to_upper() if rule != "" else "")
-	return "Stage %d  -  %s%s" % [index + 1, picture(index)["name"], tag]
+	return Lang.t("Stage %d  -  %s%s") % [index + 1, Lang.t(picture(index)["name"]), tag]
 
 
 static func new_battle(index: int, deck: Array, seed_value: int, levels: Dictionary = {}) -> Battle:

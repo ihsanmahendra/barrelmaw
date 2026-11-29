@@ -105,6 +105,12 @@ var tut_next: Button
 
 func _ready() -> void:
 	GameData.ensure_loaded()
+	for a in OS.get_cmdline_user_args():  # debug: --lang=id or --lang=en, without touching the player's settings
+		if a.begins_with("--lang="):
+			Prefs.path = "user://debug_prefs.cfg"
+			Prefs.forget()
+			Prefs.set_value("language", a.get_slice("=", 1))
+	Lang.setup()
 	beach = BeachBackground.new()
 	add_child(beach)
 	sfx = Sfx.new()
@@ -925,7 +931,7 @@ func _claim_daily_crate() -> void:
 	if Packs.is_unlocked(chest, SaveData.highest_unlocked()):
 		packs.open_and_show(chest)
 	else:
-		_toast("%s saved in the Treasury. It opens after stage %d." % [PackConfig.chest(chest)["name"], int(PackConfig.chest(chest)["unlock_cleared"])], 2.6)
+		_toast(Lang.t("%s saved in the Treasury. It opens after stage %d.") % [PackConfig.chest(chest)["name"], int(PackConfig.chest(chest)["unlock_cleared"])], 2.6)
 		show_menu()
 
 
@@ -1056,7 +1062,7 @@ func _begin_daily(date: String) -> void:
 	stage = DailyHaul.stage_index(date)
 	_prev_best = 0
 	battle = DailyHaul.new_battle(date)
-	_build_battle_screen("Daily Haul  -  %s" % Stages.picture(stage)["name"])
+	_build_battle_screen(Lang.t("Daily Haul  -  %s") % Lang.t(Stages.picture(stage)["name"]))
 	_attempt = PlayLog.start("daily", battle, not SaveData.daily_entry(date).is_empty())
 
 
@@ -1082,7 +1088,7 @@ func _begin_stage(index: int, deck: Array) -> void:
 	if SaveData.wants_preview_hint(index):
 		_bubble(hand_box, "Tap a card to see what it will do", _hint_bubble)
 	if gift != "":
-		_toast("Gift card added to your deck: %s" % String(GameData.cards[gift]["name"]), 3.5)
+		_toast(Lang.t("Gift card added to your deck: %s") % String(GameData.cards[gift]["name"]), 3.5)
 	var rule := Stages.elite_modifier(index)
 	if rule != "" and not SaveData.special_seen(RULE_SEEN_PREFIX + rule):
 		_show_rule_intro(index)
@@ -1276,22 +1282,22 @@ func _update_hint(will_hit: int) -> void:
 		hint_label.text = ""
 		return
 	var s: Dictionary = battle.queue[0]
-	var color_name: String = "Any color" if battle.mods["wild"] else String(COLOR_NAMES.get(s["color"], "Matching"))
+	var color_name := Lang.t("Any color" if battle.mods["wild"] else String(COLOR_NAMES.get(s["color"], "Matching")))
 	if will_hit == 0:
 		hint_label.text = "This cannonball has nothing to hit.\nPlay a card to fix it."
 		return
-	var first := "%s cannonball hits %d barrel%s." % [color_name, will_hit, "" if will_hit == 1 else "s"]
+	var first := Lang.t("%s cannonball hits %d barrel%s.") % [color_name, will_hit, Lang.s(will_hit)]
 	var second := "Tap a card to preview it, or skip."
 	if battle.cards_played_turn > 0:
 		second = "Play another card or press FIRE." if battle.plays_left > 0 else "Now press FIRE!"
 	if _removed_note != "":
 		first = _removed_note  # the removal note stays until the next action
-	hint_label.text = first + "\n" + second
+	hint_label.text = first + "\n" + Lang.t(second)
 
 
 func _update_fire_button() -> void:
 	if selected >= 0 and selected < battle.hand.size():
-		fire_button.text = "Play %s" % GameData.cards[battle.hand[selected]]["name"]
+		fire_button.text = Lang.t("Play %s") % GameData.cards[battle.hand[selected]]["name"]
 		_set_button_color(fire_button, Color("2a9d8f"))
 	elif battle.cards_played_turn > 0:
 		fire_button.text = "FIRE!"
@@ -1369,16 +1375,16 @@ func _update_preview() -> void:
 	_set_hint_symbol(after)
 	var parts: Array = []
 	if not after.queue.is_empty():
-		var color_name := "Any color" if after.mods["wild"] else String(COLOR_NAMES.get(after.queue[0]["color"], "Matching"))
-		parts.append("%s hits %d (was %d)" % [color_name, _preview["hits_after"], _preview["hits_before"]])
+		var color_name := Lang.t("Any color" if after.mods["wild"] else String(COLOR_NAMES.get(after.queue[0]["color"], "Matching")))
+		parts.append(Lang.t("%s hits %d (was %d)") % [color_name, _preview["hits_after"], _preview["hits_before"]])
 	if _preview["card_removed"].size() > 0:
-		parts.append("card smashes %d" % _preview["card_removed"].size())
+		parts.append(Lang.t("card smashes %d") % _preview["card_removed"].size())
 	if _preview["drawn"] > 0:
-		parts.append("draws %d" % _preview["drawn"])
+		parts.append(Lang.t("draws %d") % _preview["drawn"])
 	if after.plays_left > battle.plays_left - 1:
-		parts.append("extra play")
+		parts.append(Lang.t("extra play"))
 	var card_name: String = GameData.cards[battle.hand[selected]]["name"]
-	hint_label.text = "Preview: %s\n%s" % [card_name, ", ".join(parts) if not parts.is_empty() else "no change to the next shot"]
+	hint_label.text = Lang.t("Preview: %s\n%s") % [card_name, ", ".join(parts) if not parts.is_empty() else Lang.t("no change to the next shot")]
 
 
 func _confirm_card() -> void:
@@ -1492,12 +1498,13 @@ func _announce_removed_balls() -> void:
 	queue_view.show_removed(battle.pruned_balls_last)
 	var names: Array = []
 	for k in colors:
-		names.append(String(COLOR_NAMES.get(k, "That color")).to_lower())
+		names.append(Lang.t(String(COLOR_NAMES.get(k, "That color"))).to_lower())
 	var n := battle.pruned_balls_last.size()
-	var text := "No %s barrels left, so %d unused cannonball%s (%d hit%s) %s removed." % [" or ".join(names), n, "" if n == 1 else "s", hits, "" if hits == 1 else "s", "was" if n == 1 else "were"]
+	var either := Lang.t(" or ").join(names)
+	var text := Lang.t("No %s barrels left, so %d unused cannonball%s (%d hit%s) %s removed.") % [either, n, Lang.s(n), hits, Lang.s(hits), Lang.t("was" if n == 1 else "were")]
 	# Two places so it cannot be missed: a banner that stays for a few seconds, and a note in the hint
 	# panel under the cannonballs that stays until the next action.
-	_removed_note = "%d unused cannonball%s removed: no %s barrels left." % [n, "" if n == 1 else "s", " or ".join(names)]
+	_removed_note = Lang.t("%d unused cannonball%s removed: no %s barrels left.") % [n, Lang.s(n), either]
 	_toast(text, 4.5)
 	hint_label.text = _removed_note + "\n" + hint_label.text.get_slice("\n", 1)
 	battle.pruned_balls_last = []
@@ -1827,7 +1834,7 @@ func show_map(focus: int = -1) -> void:
 		var above := y < top + 40.0
 		var below := y > top + map_scroll.size.y - 40.0
 		jump.visible = above or below
-		jump.text = "Go to stage %d %s" % [target_stage + 1, "(up)" if above else "(down)"]
+		jump.text = Lang.t("Go to stage %d %s") % [target_stage + 1, Lang.t("(up)" if above else "(down)")]
 	map_scroll.get_v_scroll_bar().value_changed.connect(update_jump)
 	_scroll_map_to(target_stage)
 	await get_tree().process_frame
@@ -1864,7 +1871,7 @@ func _scroll_map_to(index: int, animated: bool = false) -> void:
 func _on_stage_tapped(index: int) -> void:
 	if not SaveData.is_unlocked(index):
 		sfx.play("click", 0.6)
-		_toast("Clear stage %d first!" % (SaveData.highest_unlocked() + 1))
+		_toast(Lang.t("Clear stage %d first!") % (SaveData.highest_unlocked() + 1))
 		return
 	sfx.play("click", 1.1)
 	_open_popup(index)
@@ -1916,11 +1923,12 @@ func _open_popup(index: int) -> void:
 	inner.add_theme_constant_override("separation", 8)
 	panel.add_child(inner)
 	var pic := Stages.picture(index)
-	inner.add_child(_label("Stage %d" % (index + 1), 38, UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER, true, false))
+	inner.add_child(_label(Lang.t("Stage %d") % (index + 1), 38, UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER, true, false))
 	var tag := "BOSS" if Stages.is_boss(index) else ("ELITE" if Stages.is_elite(index) else "")
 	if Stages.is_night(index):
 		tag = (tag + "   NIGHT") if tag != "" else "NIGHT"
-	inner.add_child(_label(String(pic["name"]) + ("   -   " + tag if tag != "" else ""), 22, Color("d62839") if tag == "BOSS" else Color("6b4a2f"), HORIZONTAL_ALIGNMENT_CENTER, true, false))
+	var shown_tag := tag.replace("   NIGHT", Lang.t("   NIGHT")).replace("NIGHT", Lang.t("NIGHT")) if tag != "" else ""
+	inner.add_child(_label(Lang.t(String(pic["name"])) + ("   -   " + shown_tag if shown_tag != "" else ""), 22, Color("d62839") if tag == "BOSS" else Color("6b4a2f"), HORIZONTAL_ALIGNMENT_CENTER, true, false))
 	if Stages.elite_modifier(index) != "":
 		inner.add_child(_rule_plate(index))
 	elif Stages.boss_rule(index) != "":
@@ -1936,7 +1944,7 @@ func _open_popup(index: int) -> void:
 			if ch != ".":
 				cells += 1
 				colors[ch] = true
-	inner.add_child(_label("%d barrels   -   %d colors" % [cells, colors.size()], 18, Color("6b4a2f"), HORIZONTAL_ALIGNMENT_CENTER, false, false))
+	inner.add_child(_label(Lang.t("%d barrels   -   %d colors") % [cells, colors.size()], 18, Color("6b4a2f"), HORIZONTAL_ALIGNMENT_CENTER, false, false))
 	var sp := Stages.specials_for(index)
 	if not sp.is_empty():
 		var row := SpecialsRow.new()
@@ -1946,10 +1954,11 @@ func _open_popup(index: int) -> void:
 	stars.set_value(SaveData.stars(index), 20.0)
 	stars.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	inner.add_child(stars)
-	inner.add_child(_label("3 stars: %d turns or fewer   -   2 stars: %d" % [Stages.star3_turns(index), Stages.star2_turns(index)], 16, Color("6b4a2f"), HORIZONTAL_ALIGNMENT_CENTER, true, false))
-	inner.add_child(_label("Best: %s" % ("not cleared yet" if SaveData.stars(index) == 0 else "%d star%s" % [SaveData.stars(index), "" if SaveData.stars(index) == 1 else "s"]), 16, Color("8a5a30"), HORIZONTAL_ALIGNMENT_CENTER, false, false))
+	inner.add_child(_label(Lang.t("3 stars: %d turns or fewer   -   2 stars: %d") % [Stages.star3_turns(index), Stages.star2_turns(index)], 16, Color("6b4a2f"), HORIZONTAL_ALIGNMENT_CENTER, true, false))
+	var best_words := Lang.t("not cleared yet") if SaveData.stars(index) == 0 else Lang.t("%d star%s") % [SaveData.stars(index), Lang.s(SaveData.stars(index))]
+	inner.add_child(_label(Lang.t("Best: %s") % best_words, 16, Color("8a5a30"), HORIZONTAL_ALIGNMENT_CENTER, false, false))
 	if not Stages.unlocks_at(index).is_empty():
-		inner.add_child(_label("%d new cards unlock here!" % Stages.unlocks_at(index).size(), 17, Color("d62839"), HORIZONTAL_ALIGNMENT_CENTER, true, false))
+		inner.add_child(_label(Lang.t("%d new cards unlock here!") % Stages.unlocks_at(index).size(), 17, Color("d62839"), HORIZONTAL_ALIGNMENT_CENTER, true, false))
 	if SaveData.losses_in_row(index) >= 4:
 		var advice := _stuck_advice(index)
 		if advice != "":
@@ -2000,7 +2009,7 @@ func show_unlock(index: int) -> void:
 	stage = index
 	var box := _new_screen(10)
 	box.add_child(RibbonLabel.new("New cards!", 44))
-	var note := _label("Stage %d: these %d cards join your deck from now on." % [index + 1, Stages.unlocks_at(index).size()], 18, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true, false)
+	var note := _label(Lang.t("Stage %d: these %d cards join your deck from now on.") % [index + 1, Stages.unlocks_at(index).size()], 18, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true, false)
 	var note_panel := PanelContainer.new()  # on a dark plate, so it reads against the busy beach
 	note_panel.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.2, 0.12, 0.07, 0.88), Color("a8743f"), 3, 14))
 	note_panel.add_child(note)
@@ -2048,10 +2057,10 @@ func show_stage_result(won: bool) -> void:
 		stars.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		inner.add_child(stars)
 		stars.reveal()
-		inner.add_child(_label("Cleared in %d turn%s." % [battle.turns, "" if battle.turns == 1 else "s"], 20, Color("6b4a2f"), HORIZONTAL_ALIGNMENT_CENTER, true, false))
-		var extra := "New best!" if earned > _prev_best else ("Best so far: %d star%s" % [_prev_best, "" if _prev_best == 1 else "s"])
+		inner.add_child(_label(Lang.t("Cleared in %d turn%s.") % [battle.turns, Lang.s(battle.turns)], 20, Color("6b4a2f"), HORIZONTAL_ALIGNMENT_CENTER, true, false))
+		var extra := Lang.t("New best!") if earned > _prev_best else Lang.t("Best so far: %d star%s") % [_prev_best, Lang.s(_prev_best)]
 		inner.add_child(_label(extra, 18, Color("d62839") if earned > _prev_best else Color("8a5a30"), HORIZONTAL_ALIGNMENT_CENTER, true, false))
-		var limits := "3 stars: %d turns or fewer.   2 stars: %d turns or fewer." % [battle.star3_turns, battle.star2_turns]
+		var limits := Lang.t("3 stars: %d turns or fewer.   2 stars: %d turns or fewer.") % [battle.star3_turns, battle.star2_turns]
 		if battle.last_shot_used:
 			limits = "Won with the Last Shot: 1 star."
 		inner.add_child(_label(limits, 15, Color("8a5a30"), HORIZONTAL_ALIGNMENT_CENTER, false, false))
@@ -2153,7 +2162,7 @@ func _options_show(view: String) -> void:
 	inner.add_child(music_btn)
 	inner.add_child(_symbols_button())
 	inner.add_child(_button("How to play", func() -> void: _options_show("howto"), Color("3a6ea5")))
-	inner.add_child(_button("Restart " + ("practice" if tutorial else "stage"), _options_restart, WOOD))
+	inner.add_child(_button("Restart practice" if tutorial else "Restart stage", _options_restart, WOOD))
 	var quit := _button("Quit to menu" if tutorial or _daily_date != "" else "Quit to map", func() -> void: pass, WOOD)
 	quit.pressed.connect(func() -> void:
 		if not _quit_armed:
@@ -2204,7 +2213,7 @@ func _show_special_intro(kind: String) -> void:
 	var good := SpecialArt.is_good(kind)
 	var amount := Battle.AMMO_CRATE_HITS if kind == "ammo" else Battle.CURSE_HITS
 	var info: Array = SPECIAL_INTRO[kind]
-	var body: String = String(info[1]) % amount if String(info[1]).contains("%d") else String(info[1])
+	var body: String = Lang.t(info[1]) % amount if String(info[1]).contains("%d") else Lang.t(info[1])
 	await _open_intro("BUFF  -  helps you" if good else "DEBUFF  -  hurts you",
 		Color("2fa84f") if good else Color("c4284d"), Color("1d6b34") if good else Color("7a1230"),
 		String(info[0]), SpecialIntroIcon.new(kind), body, Color("2a9d8f") if good else Color("ef476f"))
@@ -2280,7 +2289,7 @@ func _show_boss_intro(index: int) -> void:
 	SaveData.mark_special_seen(BOSS_SEEN_PREFIX + rule)
 	sfx.play("strike_" + rule)
 	await _open_intro("BOSS RULE", FeatureArt.BOSS_COLORS[rule]["dark"], FeatureArt.BOSS_COLORS[rule]["light"], Stages.boss_rule_name(index),
-		_rule_badge(rule, 110.0), Stages.boss_rule_line(index) + "\nThe bar above the board counts the shots until then.", Color("ef476f"))
+		_rule_badge(rule, 110.0), Lang.t(Stages.boss_rule_line(index)) + "\n" + Lang.t("The bar above the board counts the shots until then."), Color("ef476f"))
 
 
 ## Pop-up shown the first time a stage with a new elite rule starts. Waits for the player's tap.
@@ -2351,6 +2360,7 @@ func _build_settings(inner: VBoxContainer) -> void:
 		music_btn.text = "Music: On" if Music.enabled else "Music: Off")
 	inner.add_child(music_btn)
 	inner.add_child(_symbols_button())
+	inner.add_child(_language_button())
 	inner.add_child(_button("How to play", func() -> void:
 		_close_options()
 		show_howto(), Color("3a6ea5")))
@@ -2370,6 +2380,16 @@ func _build_settings(inner: VBoxContainer) -> void:
 			show_menu())
 	inner.add_child(reset)
 	inner.add_child(_button("Close", _close_options))
+
+
+## Switches between English and Bahasa Indonesia and rebuilds the menu in the new language.
+func _language_button() -> Button:
+	var b := _button("Language: English", func() -> void:
+		Lang.set_language("en" if Lang.current() == "id" else "id")
+		_close_options()
+		show_menu()
+		_open_options(), Color("3a6ea5"))
+	return b
 
 
 ## The "Color symbols" switch; the board and queue change at once.
@@ -2400,7 +2420,7 @@ func _play_log_row() -> HBoxContainer:
 	var copy := _button("Copy log", func() -> void: pass, Color("3a6ea5"))
 	copy.pressed.connect(func() -> void:
 		DisplayServer.clipboard_set(PlayLog.export_text())
-		copy.text = "Copied: %d" % PlayLog.lines().size())
+		copy.text = Lang.t("Copied: %d") % PlayLog.lines().size())
 	for b in [toggle, copy]:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.add_theme_font_size_override("font_size", 20)
@@ -2414,7 +2434,7 @@ func _add_reward_rows(inner: VBoxContainer) -> void:
 		return
 	var gold := int(_last_rewards["doubloons"])
 	if gold > 0:
-		inner.add_child(_label("+%d Doubloons" % gold, 22, Color("a8651a"), HORIZONTAL_ALIGNMENT_CENTER, true, false))
+		inner.add_child(_label(Lang.t("+%d Doubloons") % gold, 22, Color("a8651a"), HORIZONTAL_ALIGNMENT_CENTER, true, false))
 	var chests: Dictionary = _last_rewards["chests"]
 	if chests.is_empty():
 		return

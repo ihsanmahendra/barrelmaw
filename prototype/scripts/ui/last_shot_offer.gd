@@ -35,7 +35,7 @@ func _init(main: Control, battle: Battle, uses_left: int) -> void:
 	inner.add_child(_m._label("Out of cannonballs", 18, Color("8a5a30"), HORIZONTAL_ALIGNMENT_CENTER, false, false))
 	var left: Array = _remaining(battle)
 	inner.add_child(_picture(88.0, func(c: Control) -> void: _draw_barrels(c, left)))
-	inner.add_child(_m._label("%d barrel%s left" % [left.size(), "" if left.size() == 1 else "s"], 22, UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER, true, false))
+	inner.add_child(_m._label(Lang.t("%d barrel%s left") % [left.size(), Lang.s(left.size())], 22, UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER, true, false))
 	var ball := _picture(112.0, func(c: Control) -> void: _draw_wild_ball(c, Battle.LAST_SHOT_HITS))
 	inner.add_child(ball)
 	var spin := Timer.new()  # the wild colors rotate slowly
@@ -69,7 +69,7 @@ func _init(main: Control, battle: Battle, uses_left: int) -> void:
 	var free := PanelContainer.new()
 	free.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	free.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.2, 0.12, 0.07, 0.92), Color("e0a020"), 2, 12))
-	var free_label: Label = _m._label("%d free shot%s today" % [uses_left, "" if uses_left == 1 else "s"], 15, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true, false)
+	var free_label: Label = _m._label(Lang.t("%d free shot%s today") % [uses_left, Lang.s(uses_left)], 15, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true, false)
 	free_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	free.add_child(free_label)
 	column.add_child(free)

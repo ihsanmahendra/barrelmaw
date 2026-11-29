@@ -27,15 +27,15 @@ func _draw() -> void:
 	draw_style_box(panel, Rect2(Vector2(size.x * 0.5 - 190.0, 0.0), Vector2(380.0, size.y)))
 	var font := UiKit.bold_font()
 	var left := size.x * 0.5 - 190.0 + 18.0
-	var line1 := ("All %d stages cleared!" % Stages.TOTAL) if all_done else "Next: Stage %d  -  %s" % [stage_index + 1, picture_name]
+	var line1 := (Lang.t("All %d stages cleared!") % Stages.TOTAL) if all_done else Lang.t("Next: Stage %d  -  %s") % [stage_index + 1, Lang.t(picture_name)]
 	draw_string(font, Vector2(left, 32.0), line1, HORIZONTAL_ALIGNMENT_LEFT, 350.0, 21, UiKit.CREAM)
 	var boss := Stages.next_boss(stage_index)
 	var line2 := ""
 	if not all_done:
 		var away := boss - stage_index
-		line2 = "Boss stage!" if away == 0 else ("Boss in %d stage%s" % [away, "" if away == 1 else "s"])
+		line2 = Lang.t("Boss stage!") if away == 0 else Lang.t("Boss in %d stage%s") % [away, Lang.s(away)]
 	if gift_waiting != "":
-		line2 = (line2 + "   -   " if line2 != "" else "") + "Gift card ready"
+		line2 = (line2 + "   -   " if line2 != "" else "") + Lang.t("Gift card ready")
 	draw_string(ThemeDB.fallback_font, Vector2(left, 58.0), line2, HORIZONTAL_ALIGNMENT_LEFT, 350.0, 16, Color("ffd9a0"))
 	UiKit.draw_star(self, Vector2(left + 12.0, 80.0), 9.0, UiKit.GOLD, Color("a8651a"))
-	draw_string(font, Vector2(left + 28.0, 86.0), "%d / %d stars" % [stars_total, stars_max], HORIZONTAL_ALIGNMENT_LEFT, 300.0, 16, UiKit.CREAM)
+	draw_string(font, Vector2(left + 28.0, 86.0), Lang.t("%d / %d stars") % [stars_total, stars_max], HORIZONTAL_ALIGNMENT_LEFT, 300.0, 16, UiKit.CREAM)

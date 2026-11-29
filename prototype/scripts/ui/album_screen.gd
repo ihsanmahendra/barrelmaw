@@ -41,7 +41,7 @@ func show(p: int = -1) -> void:
 	inner.add_theme_constant_override("separation", 6)
 	panel.add_child(inner)
 	var first: int = Album.stages_on(page)[0]
-	inner.add_child(m._label("Page %d - stages %d to %d" % [page + 1, first + 1, first + Album.stages_on(page).size()], 20, UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER, true, false))
+	inner.add_child(m._label(Lang.t("Page %d - stages %d to %d") % [page + 1, first + 1, first + Album.stages_on(page).size()], 20, UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER, true, false))
 	var scroll := DragScroll.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.custom_minimum_size = Vector2(0, 150)
@@ -108,7 +108,7 @@ func _tile(index: int, best: int) -> Button:
 			m._open_popup(index)
 		else:
 			m.sfx.play("click", 0.6)
-			m._toast("Clear stage %d to add its picture." % (index + 1)))
+			m._toast(Lang.t("Clear stage %d to add its picture.") % (index + 1)))
 	return b
 
 
@@ -141,7 +141,7 @@ func _draw_tile(b: Button, index: int, best: int) -> void:
 			b.draw_rect(Rect2(origin + Vector2(x, y) * cs, Vector2(cs, cs)).grow(-0.5), col)
 	var font := UiKit.bold_font()
 	var ink := UiKit.CREAM if night else UiKit.INK
-	var name: String = String(Stages.picture(index)["name"]) if cleared else "Stage %d" % (index + 1)
+	var name: String = Lang.t(Stages.picture(index)["name"]) if cleared else Lang.t("Stage %d") % (index + 1)
 	var fs := 15
 	while font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > b.size.x - 12.0 and fs > 10:
 		fs -= 1
@@ -168,9 +168,9 @@ func _rewards(stars: Array) -> PanelContainer:
 	rows.add_theme_constant_override("separation", 6)
 	plate.add_child(rows)
 	var total: int = Album.stages_on(page).size()
-	rows.add_child(_reward_row("complete", "Page cleared %d / %d" % [Album.cleared_count(page, stars), total],
-		"%d Doubloons" % Album.COMPLETE_DOUBLOONS, Album.cleared_count(page, stars) / float(total), stars))
-	rows.add_child(_reward_row("mastered", "Stars %d / %d" % [Album.star_count(page, stars), total * 3],
+	rows.add_child(_reward_row("complete", Lang.t("Page cleared %d / %d") % [Album.cleared_count(page, stars), total],
+		Lang.t("%d Doubloons") % Album.COMPLETE_DOUBLOONS, Album.cleared_count(page, stars) / float(total), stars))
+	rows.add_child(_reward_row("mastered", Lang.t("Stars %d / %d") % [Album.star_count(page, stars), total * 3],
 		str(PackConfig.chest(Album.MASTER_CHEST)["name"]), Album.star_count(page, stars) / float(total * 3), stars))
 	return plate
 
@@ -178,7 +178,7 @@ func _rewards(stars: Array) -> PanelContainer:
 func _reward_row(kind: String, progress_text: String, prize: String, fraction: float, stars: Array) -> Control:
 	var st := SaveData.pack_state()
 	if Album.claimable(st, page, kind, stars):
-		var claim: Button = m._button("Claim: %s" % prize, func() -> void: _claim(kind), Color("2a9d8f"))
+		var claim: Button = m._button(Lang.t("Claim: %s") % prize, func() -> void: _claim(kind), Color("2a9d8f"))
 		claim.custom_minimum_size = Vector2(0, 44)
 		claim.add_theme_font_size_override("font_size", 19)
 		claim.name = "claim_%s" % kind
@@ -189,7 +189,7 @@ func _reward_row(kind: String, progress_text: String, prize: String, fraction: f
 	row.draw.connect(func() -> void:
 		var font := UiKit.bold_font()
 		row.draw_string(font, Vector2(4, 17), progress_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, UiKit.CREAM)
-		var right := "claimed" if done else prize
+		var right := Lang.t("claimed") if done else prize
 		var tw := font.get_string_size(right, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 		row.draw_string(font, Vector2(row.size.x - tw - 4.0, 17), right, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, UiKit.GOLD)
 		var bar := Rect2(Vector2(4, 24), Vector2(row.size.x - 8.0, 8.0))
@@ -204,4 +204,4 @@ func _claim(kind: String) -> void:
 	SaveData.save()
 	m.sfx.play("reward")
 	show(page)
-	m._toast("+%d Doubloons" % Album.COMPLETE_DOUBLOONS if kind == "complete" else "%s added to the Treasury" % PackConfig.chest(Album.MASTER_CHEST)["name"], 2.0)
+	m._toast(Lang.t("+%d Doubloons") % Album.COMPLETE_DOUBLOONS if kind == "complete" else Lang.t("%s added to the Treasury") % PackConfig.chest(Album.MASTER_CHEST)["name"], 2.0)

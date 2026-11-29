@@ -159,15 +159,15 @@ func _draw() -> void:
 			if battle.mods["double"]:
 				ammo *= 2
 			var tag_y := center.y - r - 8.0
-			draw_string_outline(font, Vector2(x - 8.0, tag_y), "NEXT", HORIZONTAL_ALIGNMENT_CENTER, r * 2.0 + 16.0, 15, 5, Color(0.1, 0.07, 0.05, 0.8))
-			draw_string(font, Vector2(x - 8.0, tag_y), "NEXT", HORIZONTAL_ALIGNMENT_CENTER, r * 2.0 + 16.0, 15, Color("ffd166"))
+			draw_string_outline(font, Vector2(x - 8.0, tag_y), Lang.t("NEXT"), HORIZONTAL_ALIGNMENT_CENTER, r * 2.0 + 16.0, 15, 5, Color(0.1, 0.07, 0.05, 0.8))
+			draw_string(font, Vector2(x - 8.0, tag_y), Lang.t("NEXT"), HORIZONTAL_ALIGNMENT_CENTER, r * 2.0 + 16.0, 15, Color("ffd166"))
 		PirateArt.draw_cannonball(self, center, r, col, str(ammo), int(r * 0.95))
 		if Prefs.color_symbols():
 			if (front and battle.mods["wild"]) or bool(s.get("wild", false)):  # no symbol: it hits any color
 				var any_size := int(r * 0.55)
 				var any_at := center + Vector2(-r, r * 0.92)
-				draw_string_outline(font, any_at, "Any", HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, any_size, 5, Color(0.1, 0.07, 0.05, 0.95))
-				draw_string(font, any_at, "Any", HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, any_size, Color("fff4dc"))
+				draw_string_outline(font, any_at, Lang.t("Any"), HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, any_size, 5, Color(0.1, 0.07, 0.05, 0.95))
+				draw_string(font, any_at, Lang.t("Any"), HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, any_size, Color("fff4dc"))
 			else:
 				ColorSymbols.draw(self, s["color"], center + Vector2(0.64, 0.64) * r, r * 0.38)
 		x += r * 2.0 + 8.0

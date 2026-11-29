@@ -73,7 +73,7 @@ func _currency_chip(kind: String, value: int) -> Control:
 			chip.draw_circle(c, 9.5, UiKit.GOLD)
 			chip.draw_arc(c, 6.0, 0.0, TAU, 14, Color("c88a1e"), 2.0)
 		var f := UiKit.bold_font()
-		var txt := str(value)
+		var txt := Lang.num(value)
 		chip.draw_string_outline(f, Vector2(48, 31), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 6, Color(0, 0, 0, 0.7))
 		chip.draw_string(f, Vector2(48, 31), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, UiKit.CREAM))
 	return chip
@@ -109,13 +109,13 @@ func odds_text(chest: Dictionary) -> String:
 	var idx := 1
 	for s in chest["slots"]:
 		var cnt := int(s["count"])
-		var label := "Card %d" % idx if cnt == 1 else "Cards %d-%d" % [idx, idx + cnt - 1]
+		var label := Lang.t("Card %d") % idx if cnt == 1 else Lang.t("Cards %d-%d") % [idx, idx + cnt - 1]
 		idx += cnt
 		var parts: Array = []
 		for r in PackConfig.data["rarities"]:
 			var p := int(s["odds"].get(r, 0))
 			if p > 0:
-				parts.append("%s %d%%" % [RARITY_NAMES[r], p])
+				parts.append("%s %d%%" % [Lang.t(RARITY_NAMES[r]), p])
 		lines.append("%s: %s" % [label, ", ".join(parts)])
 	return "\n".join(lines)
 
@@ -125,13 +125,13 @@ func pity_lines() -> Array:
 	var pity: Dictionary = st["pity"]
 	var out: Array = []
 	var e := int(PackConfig.pity("epic")) - int(pity["since_epic"])
-	out.append("Epic or better is guaranteed within %d more cards from Ironbound chests and up." % maxi(e, 1))
+	out.append(Lang.t("Epic or better is guaranteed within %d more cards from Ironbound chests and up.") % maxi(e, 1))
 	if _progress() >= 30:
 		var l := int(PackConfig.pity("legendary")) - int(pity["since_legendary"])
-		out.append("Legendary or better is guaranteed within %d more cards from Coffers and up." % maxi(l, 1))
+		out.append(Lang.t("Legendary or better is guaranteed within %d more cards from Coffers and up.") % maxi(l, 1))
 	if _progress() >= PackConfig.transcended_unlock_cleared():
 		var v := int(PackConfig.pity("vault_dry")) - int(pity["vault_dry"])
-		out.append("A Transcended card is guaranteed within %d more Abyssal Vaults." % maxi(v, 1))
+		out.append(Lang.t("A Transcended card is guaranteed within %d more Abyssal Vaults.") % maxi(v, 1))
 	return out
 
 
@@ -209,12 +209,12 @@ func _chest_row(list: VBoxContainer, chest: Dictionary, back: Callable) -> void:
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.add_theme_constant_override("separation", 0)
 	info.add_child(m._label(str(chest["name"]), 21, UiKit.CREAM, HORIZONTAL_ALIGNMENT_LEFT, true))
-	var sub := "%d cards, %s or better" % [int(chest["cards"]), RARITY_NAMES[chest["rarity"]]]
+	var sub := Lang.t("%d cards, %s or better") % [int(chest["cards"]), Lang.t(RARITY_NAMES[chest["rarity"]])]
 	info.add_child(m._label(sub, 13, Color("e6d6b0"), HORIZONTAL_ALIGNMENT_LEFT, false, false))
 	if unlocked:
-		info.add_child(m._label("You have: %d" % owned, 16, UiKit.GOLD if owned > 0 else Color("b9a98a"), HORIZONTAL_ALIGNMENT_LEFT, true, false))
+		info.add_child(m._label(Lang.t("You have: %d") % owned, 16, UiKit.GOLD if owned > 0 else Color("b9a98a"), HORIZONTAL_ALIGNMENT_LEFT, true, false))
 	else:
-		info.add_child(m._label("Clear stage %d to unlock" % int(chest["unlock_cleared"]), 15, Color("ff9aa8"), HORIZONTAL_ALIGNMENT_LEFT, true, false))
+		info.add_child(m._label(Lang.t("Clear stage %d to unlock") % int(chest["unlock_cleared"]), 15, Color("ff9aa8"), HORIZONTAL_ALIGNMENT_LEFT, true, false))
 	row.add_child(info)
 	var buttons := VBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 4)
@@ -224,7 +224,7 @@ func _chest_row(list: VBoxContainer, chest: Dictionary, back: Callable) -> void:
 		_enable(open_btn, owned > 0)
 		buttons.add_child(open_btn)
 		var price := int(chest["price"])
-		var buy := _small_button("Buy %d" % price, func() -> void: _buy(id, back), Color("e0a020"), 118)
+		var buy := _small_button(Lang.t("Buy %s") % Lang.num(price), func() -> void: _buy(id, back), Color("e0a020"), 118)
 		_enable(buy, int(st["doubloons"]) >= price)
 		buttons.add_child(buy)
 	var odds: Label = m._label(odds_text(chest), 13, UiKit.CREAM, HORIZONTAL_ALIGNMENT_LEFT, false, false)
@@ -266,7 +266,7 @@ func _buy(id: String, back: Callable) -> void:
 func open_and_show(chest_id: String, back: Callable = Callable()) -> void:
 	var res := Packs.open_saved(chest_id)
 	if not bool(res["ok"]):
-		m._toast("Cannot open that chest (%s)." % str(res["reason"]), 1.6)
+		m._toast(Lang.t("Cannot open that chest (%s).") % Lang.t(str(res["reason"])), 1.6)
 		return
 	show_opening(back)
 
@@ -324,7 +324,7 @@ func _transcended_splash(id: String) -> void:
 	col.add_child(card)
 	col.add_child(m._label(_card_name(id), 28, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true))
 	var slots := Collection.captain_slots(_progress())
-	var note := "Equip it in the Cargo Hold to add it to your deck." if slots > 0 else "Clear stage %d to open a Captain's Slot for it." % PackConfig.transcended_unlock_cleared()
+	var note := Lang.t("Equip it in the Cargo Hold to add it to your deck.") if slots > 0 else Lang.t("Clear stage %d to open a Captain's Slot for it.") % PackConfig.transcended_unlock_cleared()
 	col.add_child(m._label(note, 17, Color("c9f5ee"), HORIZONTAL_ALIGNMENT_CENTER, false))
 	var hint: Label = m._label("Tap to continue", 16, Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_CENTER, false)
 	col.add_child(hint)
@@ -355,10 +355,10 @@ func _card_info_text(entry: Dictionary) -> Array:
 	if bool(entry["new"]):
 		return ["NEW!", UiKit.GOLD]
 	if int(entry["pearls"]) > 0:
-		return ["+%d Pearls (max level)" % int(entry["pearls"]), Color("f4eef8")]
+		return [Lang.t("+%d Pearls (max level)") % int(entry["pearls"]), Color("f4eef8")]
 	if Collection.is_ready(st, id, GameData.cards):
 		return ["Ready to merge!", Color("7ee08a")]
-	return ["Copies %d/%d" % [Collection.spare_of(st, id), maxi(Collection.need(st, id, GameData.cards), 1)], UiKit.CREAM]
+	return [Lang.t("Copies %d/%d") % [Collection.spare_of(st, id), maxi(Collection.need(st, id, GameData.cards), 1)], UiKit.CREAM]
 
 
 ## The full-screen reveal of the oldest unseen chest result. It is already saved, so leaving does not lose it.
@@ -512,9 +512,9 @@ func _opening_summary(box: VBoxContainer, chest_id: String, cards: Array, back: 
 	var ready := Collection.ready_count(st, GameData.cards)
 	var bits: Array = []
 	if ready > 0:
-		bits.append("%d card%s ready to merge" % [ready, "" if ready == 1 else "s"])
+		bits.append(Lang.t("%d card%s ready to merge") % [ready, Lang.s(ready)])
 	if pearls > 0:
-		bits.append("+%d Pearls" % pearls)
+		bits.append(Lang.t("+%d Pearls") % pearls)
 	var line: Label = m._label(", ".join(bits) if not bits.is_empty() else "Added to your collection.", 18, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true)
 	box.add_child(line)
 	var row := HBoxContainer.new()
@@ -527,12 +527,12 @@ func _opening_summary(box: VBoxContainer, chest_id: String, cards: Array, back: 
 			m.sfx.play("merge")
 			m._toast("Merged! Your cards are stronger.", 1.4)
 			show_cargo(func() -> void: show_treasury(back))
-		var merge_btn: Button = m._button("Merge all (%d)" % ready, do_merge, Color("2a9d8f"))
+		var merge_btn: Button = m._button(Lang.t("Merge all (%d)") % ready, do_merge, Color("2a9d8f"))
 		merge_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(merge_btn)
 	var left := Packs.count(st, chest_id)
 	if left > 0 and Packs.is_unlocked(chest_id, _progress()):
-		var again: Button = m._button("Open another (%d)" % left, func() -> void: open_and_show(chest_id, back), Color("e0a020"))
+		var again: Button = m._button(Lang.t("Open another (%d)") % left, func() -> void: open_and_show(chest_id, back), Color("e0a020"))
 		again.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(again)
 	var done: Button = m._button("Treasury", func() -> void: show_treasury(back), WOOD)
@@ -564,6 +564,8 @@ func show_cargo(back: Callable = Callable(), filter: String = "all") -> void:
 		var selected: bool = f == filter
 		var col := UiKit.GOLD if selected else Color(0.2, 0.12, 0.07, 0.9)
 		var sb := UiKit.panel_style(col, Color("a8743f"), 2, 12)
+		sb.content_margin_left = 4.0  # seven chips share the row, and Indonesian words are longer
+		sb.content_margin_right = 4.0
 		for s in ["normal", "hover", "pressed"]:
 			chip.add_theme_stylebox_override(s, sb)
 		chip.add_theme_color_override("font_color", UiKit.INK if selected else UiKit.CREAM)
@@ -612,7 +614,7 @@ func _fill_cargo() -> void:
 	for id in Collection.unlocked_ids(progress, GameData.cards, st):
 		owned[id] = true
 	var ready := Collection.ready_count(st, GameData.cards)
-	_cargo_merge_btn.text = "Merge all (%d)" % ready if ready > 0 else "Nothing to merge yet"
+	_cargo_merge_btn.text = Lang.t("Merge all (%d)") % ready if ready > 0 else Lang.t("Nothing to merge yet")
 	_enable(_cargo_merge_btn, ready > 0)
 	# With the deck counter on screen, Merge all only takes room when there is something to merge.
 	_cargo_merge_btn.visible = _cargo_deck == null or ready > 0
@@ -681,8 +683,8 @@ func _deck_plate() -> Control:
 		plate.draw_style_box(UiKit.panel_style(Color(0.2, 0.12, 0.07, 0.94), Color("a8743f"), 3, 14), Rect2(Vector2.ZERO, plate.size))
 		var f := UiKit.bold_font()
 		var y := plate.size.y / 2.0 + 7.0
-		plate.draw_string(f, Vector2(18, y), "Deck: %d cards" % _deck_size(), HORIZONTAL_ALIGNMENT_LEFT, -1, 19, UiKit.CREAM)
-		var right := "Benched %d / %d" % [Collection.benched_cards(_st()).size(), Collection.BENCH_LIMIT]
+		plate.draw_string(f, Vector2(18, y), Lang.t("Deck: %d cards") % _deck_size(), HORIZONTAL_ALIGNMENT_LEFT, -1, 19, UiKit.CREAM)
+		var right := Lang.t("Benched %d / %d") % [Collection.benched_cards(_st()).size(), Collection.BENCH_LIMIT]
 		var tw := f.get_string_size(right, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
 		plate.draw_string(f, Vector2(plate.size.x - tw - 18.0, y), right, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, UiKit.GOLD))
 	return plate
@@ -701,7 +703,7 @@ func _stamp_benched(card: Control) -> void:
 		stamp.draw_style_box(veil, Rect2(Vector2(4, 4), stamp.size - Vector2(8, 8)))
 		var f := UiKit.bold_font()
 		var fs := 21
-		var text := "BENCHED"
+		var text := Lang.t("BENCHED")
 		while f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > stamp.size.x - 34.0 and fs > 12:
 			fs -= 1
 		var tw := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
@@ -734,10 +736,10 @@ func _progress_bar(id: String, has: bool) -> Control:
 		var text_col := UiKit.CREAM
 		if not has:
 			var s := Collection.unlock_stage(id)
-			label = "Stage %d" % s if s > 0 else "Chest only"
+			label = Lang.t("Stage %d") % s if s > 0 else Lang.t("Chest only")
 			text_col = Color("b9a98a")
 		elif Collection.level_of(st, id) >= PackConfig.max_level():
-			label = "MAX"
+			label = Lang.t("MAX")
 			fill = 1.0
 		else:
 			var need := Collection.need(st, id, GameData.cards)
@@ -746,7 +748,7 @@ func _progress_bar(id: String, has: bool) -> Control:
 			label = "%d/%d" % [spare, need]
 			if spare >= need:
 				col = Color("4cc96a")
-				label = "MERGE"
+				label = Lang.t("MERGE")
 		if fill > 0.0:
 			sb.bg_color = col
 			bar.draw_style_box(sb, Rect2(r.position, Vector2(maxf(r.size.y, r.size.x * fill), r.size.y)))
@@ -776,7 +778,7 @@ func _bench_button(id: String, st: Dictionary, progress: int) -> Button:
 		SaveData.save()
 		_fill_cargo()
 		_show_detail(id)
-	var text := "Return to the deck" if benched.has(id) else ("Bench this card" if benched.size() < Collection.BENCH_LIMIT else "Bench is full (%d / %d)" % [benched.size(), Collection.BENCH_LIMIT])
+	var text := "Return to the deck" if benched.has(id) else ("Bench this card" if benched.size() < Collection.BENCH_LIMIT else Lang.t("Bench is full (%d / %d)") % [benched.size(), Collection.BENCH_LIMIT])
 	var b: Button = m._button(text, toggle, Color("6a4c93") if benched.has(id) else Color("c4284d"))
 	b.name = "bench"
 	_enable(b, benched.has(id) or benched.size() < Collection.BENCH_LIMIT)
@@ -819,11 +821,11 @@ func _show_detail(id: String) -> void:
 	inner.add_child(cv)
 	if not has:
 		var s := Collection.unlock_stage(id)
-		var why := "Clear stage %d to unlock this card." % (s - 1) if s > 1 else "Only chests give this card. Clear stage %d, then find it in an Abyssal Vault." % PackConfig.transcended_unlock_cleared()
+		var why := Lang.t("Clear stage %d to unlock this card.") % (s - 1) if s > 1 else Lang.t("Only chests give this card. Clear stage %d, then find it in an Abyssal Vault.") % PackConfig.transcended_unlock_cleared()
 		inner.add_child(m._label(why, 16, Color("8a3a2a"), HORIZONTAL_ALIGNMENT_CENTER, true, false))
 	else:
 		var need := Collection.need(st, id, GameData.cards)
-		var info := "Max level" if need == 0 else "Spare copies: %d / %d for level %d" % [Collection.spare_of(st, id), need, level + 1]
+		var info := Lang.t("Max level") if need == 0 else Lang.t("Spare copies: %d / %d for level %d") % [Collection.spare_of(st, id), need, level + 1]
 		inner.add_child(m._label(info, 17, UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER, true, false))
 	# What each level adds.
 	for lv in range(1, PackConfig.max_level() + 1):
@@ -832,7 +834,7 @@ func _show_detail(id: String) -> void:
 		var reached := has and lv <= level
 		var current := has and lv == level
 		var name_col := Color("2d6a34") if reached else Color("8a6a4a")
-		var tag: Label = m._label(("Lv %d" % lv) + ("  (now)" if current else ""), 16, name_col, HORIZONTAL_ALIGNMENT_LEFT, true, false)
+		var tag: Label = m._label((Lang.t("Lv %d") % lv) + (Lang.t("  (now)") if current else ""), 16, name_col, HORIZONTAL_ALIGNMENT_LEFT, true, false)
 		tag.custom_minimum_size = Vector2(110, 0)
 		line.add_child(tag)
 		var txt := "Base card" if lv == 1 else CardLevels.step_text(card, lv)
@@ -849,11 +851,11 @@ func _show_detail(id: String) -> void:
 			_fill_cargo()
 			_burst_next = true
 			_show_detail(id)
-		inner.add_child(m._button("MERGE to level %d" % (level + 1), do_merge, Color("2a9d8f")))
+		inner.add_child(m._button(Lang.t("MERGE to level %d") % (level + 1), do_merge, Color("2a9d8f")))
 	if has and rarity == "transcended":
 		var slots := Collection.captain_slots(progress)
 		var equipped := Collection.equipped_cards(st, progress, GameData.cards)
-		inner.add_child(m._label("Captain's Slots: %d / %d" % [equipped.size(), slots], 16, UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER, true, false))
+		inner.add_child(m._label(Lang.t("Captain's Slots: %d / %d") % [equipped.size(), slots], 16, UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER, true, false))
 		if equipped.has(id):
 			var do_unequip := func() -> void:
 				Collection.unequip(st, id)
@@ -905,8 +907,8 @@ func show_market(back: Callable = Callable()) -> void:
 	var info_box := VBoxContainer.new()
 	info_box.add_theme_constant_override("separation", 4)
 	info_panel.add_child(info_box)
-	info_box.add_child(m._label("Pearls come from copies of cards that are already at the top level. Each week you can buy %d card copies, and %d Transcended copy." % [int(PackConfig.data["market"]["weekly_limit"]), int(PackConfig.data["market"]["weekly_limit_transcended"])], 14, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER, false, false))
-	info_box.add_child(m._label("Left this week: %d card copies, %d Transcended" % [normal_left, top_left], 16, UiKit.GOLD, HORIZONTAL_ALIGNMENT_CENTER, true, false))
+	info_box.add_child(m._label(Lang.t("Pearls come from copies of cards that are already at the top level. Each week you can buy %d card copies, and %d Transcended copy.") % [int(PackConfig.data["market"]["weekly_limit"]), int(PackConfig.data["market"]["weekly_limit_transcended"])], 14, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER, false, false))
+	info_box.add_child(m._label(Lang.t("Left this week: %d card copies, %d Transcended") % [normal_left, top_left], 16, UiKit.GOLD, HORIZONTAL_ALIGNMENT_CENTER, true, false))
 	box.add_child(info_panel)
 	var scroll := DragScroll.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -939,7 +941,7 @@ func show_market(back: Callable = Callable()) -> void:
 		info.add_theme_constant_override("separation", 0)
 		info.add_child(m._label(_card_name(id), 20, UiKit.RARITY_COLORS[rarity].lightened(0.35), HORIZONTAL_ALIGNMENT_LEFT, true))
 		var need := Collection.need(st, id, GameData.cards)
-		info.add_child(m._label("%s, level %d, copies %d/%d" % [RARITY_NAMES[rarity], Collection.level_of(st, id), Collection.spare_of(st, id), need], 13, Color("e6d6b0"), HORIZONTAL_ALIGNMENT_LEFT, false, false))
+		info.add_child(m._label(Lang.t("%s, level %d, copies %d/%d") % [Lang.t(RARITY_NAMES[rarity]), Collection.level_of(st, id), Collection.spare_of(st, id), need], 13, Color("e6d6b0"), HORIZONTAL_ALIGNMENT_LEFT, false, false))
 		row.add_child(info)
 		var do_buy := func() -> void:
 			if Rewards.market_buy(st, id, progress, GameData.cards, today):
@@ -948,7 +950,7 @@ func show_market(back: Callable = Callable()) -> void:
 				show_market(back)
 			else:
 				m.sfx.play("miss")
-		var buy := _small_button("Buy  %d" % price, do_buy, Color("2a9d8f"), 130.0)
+		var buy := _small_button(Lang.t("Buy  %s") % Lang.num(price), do_buy, Color("2a9d8f"), 130.0)
 		var can := int(st["pearls"]) >= price and (top_left if is_top else normal_left) > 0
 		_enable(buy, can)
 		row.add_child(buy)
