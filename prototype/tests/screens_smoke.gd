@@ -178,16 +178,36 @@ func _menu_texts(main: Control) -> Array:
 	return out
 
 
+## The menu's entries that can be used (locked ones are left out).
+func _open_texts(main: Control) -> Array:
+	await process_frame
+	await process_frame
+	var out: Array = []
+	for n in main.screen.find_children("*", "Button", true, false):
+		if not n.has_meta("locked"):
+			out.append((n as Button).text)
+	return out
+
+
 func _first_session(main: Control) -> void:
 	main._intro_closed.emit()
 	await process_frame
 	SaveData.reset()
 	main.show_menu()
-	var texts: Array = await _menu_texts(main)
-	check(texts == ["Play"] and main.gear_button.visible, "a new save shows exactly Play and the gear: " + str(texts))
+	var texts: Array = await _open_texts(main)
+	check(texts == ["Play"] and main.gear_button.visible, "on a new save only Play and the gear work: " + str(texts))
+	var all: Array = await _menu_texts(main)
+	for wanted in ["Claim your daily crate", "Daily Haul", "Captain's Log", "Weekly Voyage", "Treasury", "Cargo Hold", "How to play"]:
+		check(all.has(wanted), "every entry is on the menu from the start: " + wanted)
+	for n in main.screen.find_children("*", "Button", true, false):
+		if n.has_meta("locked"):
+			check(n.get_node_or_null("lock") != null and str(n.get_meta("locked")) != "", "a locked entry has a lock and a reason")
+			n.pressed.emit()
+	await process_frame
+	check((await _menu_texts(main)) == all, "tapping a locked entry opens nothing")
 	SaveData.record(0, 1)
 	main.show_menu()
-	texts = await _menu_texts(main)
+	texts = await _open_texts(main)
 	check(texts.has("Claim your daily crate") and texts.has("How to play") and not texts.has("Treasury") and not texts.has("Captain's Log"),
 		"after stage 1 the daily crate appears: " + str(texts))
 	check(SaveData.menu_flag("told_crate"), "its bubble is shown once")
@@ -195,7 +215,7 @@ func _first_session(main: Control) -> void:
 	Rewards.daily_claim(st, SaveData.today())
 	SaveData.save()
 	main.show_menu()
-	texts = await _menu_texts(main)
+	texts = await _open_texts(main)
 	check(texts.has("Treasury"), "the first crate brings the Treasury")
 	for k in range(1, 10):
 		SaveData.record(k, 1)
@@ -208,15 +228,15 @@ func _first_session(main: Control) -> void:
 	check(main._intro_open != null, "then the Captain's Log")
 	main._intro_closed.emit()
 	await process_frame
-	texts = await _menu_texts(main)
-	check(texts.has("Daily Haul") and texts.has("Captain's Log"), "both buttons are there: " + str(texts))
+	texts = await _open_texts(main)
+	check(texts.has("Daily Haul") and texts.has("Captain's Log"), "both buttons are open: " + str(texts))
 	main.show_menu()
 	await process_frame
 	check(main._intro_open == null, "each card appears once")
 	SaveData.reset()
 	main.show_menu()
-	texts = await _menu_texts(main)
-	check(texts == ["Play"], "reset hides them again")
+	texts = await _open_texts(main)
+	check(texts == ["Play"], "reset locks them again")
 	# A save from before the staged menu keeps its buttons and gets no introductions.
 	var old := ConfigFile.new()
 	var stars := {}
@@ -227,7 +247,7 @@ func _first_session(main: Control) -> void:
 	old.save(SaveData.path)
 	SaveData.reload_from_disk()
 	main.show_menu()
-	texts = await _menu_texts(main)
+	texts = await _open_texts(main)
 	for wanted in ["Daily Haul", "Captain's Log", "Treasury", "Cargo Hold", "Continue", "How to play"]:
 		check(texts.has(wanted), "an old save shows " + wanted)
 	check(main._intro_open == null and main.find_children("bubble*", "Button", false, false).is_empty(), "and no bubble")
@@ -373,12 +393,12 @@ func _voyage(main: Control) -> void:
 	main.show_menu()
 	await process_frame
 	await process_frame
-	check(main.screen.find_child("voyage", true, false) == null, "no voyage before stage 20")
+	check(main.screen.find_child("voyage", true, false).has_meta("locked"), "the voyage is locked before stage 20")
 	SaveData.record(19, 2)
 	main.show_menu()
 	await process_frame
 	await process_frame
-	check(main.screen.find_child("voyage", true, false) != null, "the voyage opens after stage 20")
+	check(not main.screen.find_child("voyage", true, false).has_meta("locked"), "the voyage opens after stage 20")
 	main.voyage.show_start()
 	await process_frame
 	var state := SaveData.voyage()

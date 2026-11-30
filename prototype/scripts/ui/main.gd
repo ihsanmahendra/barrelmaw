@@ -701,32 +701,34 @@ func show_menu() -> void:
 	var plaque := MenuPlaque.new()
 	plaque.set_info(next_index, String(Stages.picture(next_index)["name"]), SaveData.total_stars(), Stages.TOTAL * 3, all_done, SaveData.pending_gift())
 	box.add_child(plaque)
-	# Daily crate, shown only while it is waiting to be claimed. The check also lets unclaimed days stack up
-	# before the button exists.
+	# Every entry has its place from the start; one not reached yet is dimmed with a lock (see _lock_entry).
+	stage_view.custom_minimum_size = Vector2(0, 150)  # the rows take their room from the pirate
+	# Daily crate: locked before its step, then shown only while it is waiting to be claimed. The check also lets
+	# unclaimed days stack up while it is locked.
 	var targets := {}  # menu key -> the button its bubble points at
 	var crate_waiting := Rewards.daily_available(SaveData.pack_state(), SaveData.today())
-	if crate_waiting and MenuReveal.visible("crate"):
+	var crate_open := MenuReveal.visible("crate")
+	if crate_waiting or not crate_open:
 		var gift_btn := _button("Claim your daily crate", _claim_daily_crate, Color("e0a020"))
 		gift_btn.custom_minimum_size = Vector2(0, 52)
 		gift_btn.add_theme_font_size_override("font_size", 21)
 		box.add_child(gift_btn)
-		targets["crate"] = gift_btn
-	var features := _menu_features()
-	if features.get_child_count() > 0:
-		stage_view.custom_minimum_size = Vector2(0, 190)  # the extra row takes its room from the pirate
-		box.add_child(features)
+		if crate_open:
+			targets["crate"] = gift_btn
+		else:
+			_lock_entry(gift_btn, "Clear stage 1")
+	box.add_child(_menu_features())
+	var sail := _button("Weekly Voyage", func() -> void: voyage.show_start(), Color("1f7a8c"))
+	sail.name = "voyage"
+	sail.custom_minimum_size = Vector2(0, 52)
+	sail.add_theme_font_size_override("font_size", 21)
+	box.add_child(sail)
+	if not SaveData.voyage_open():
+		_lock_entry(sail, "Clear stage 20")
 	else:
-		features.free()
-	if SaveData.voyage_open():
-		var sail := _button("Weekly Voyage", func() -> void: voyage.show_start(), Color("1f7a8c"))
-		sail.name = "voyage"
-		sail.custom_minimum_size = Vector2(0, 52)
-		sail.add_theme_font_size_override("font_size", 21)
 		var week_state := SaveData.voyage()
 		if int(week_state["cleared"]) == 0 and int(week_state["hearts"]) == Voyage.hearts_for(int(week_state["week"])):
 			_add_red_dot(sail)  # this week's voyage has not been started
-		stage_view.custom_minimum_size = Vector2(0, 150)
-		box.add_child(sail)
 	# Treasury and Cargo Hold, with a red dot when something is waiting.
 	var pack_row := HBoxContainer.new()
 	pack_row.add_theme_constant_override("separation", 8)
@@ -735,28 +737,24 @@ func show_menu() -> void:
 	treasury_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	treasury_btn.custom_minimum_size = Vector2(0, 52)
 	treasury_btn.add_theme_font_size_override("font_size", 21)
-	if packs.openable_count() > 0 or not (st_packs["pending"] as Array).is_empty():
+	pack_row.add_child(treasury_btn)
+	if not MenuReveal.visible("treasury"):
+		_lock_entry(treasury_btn, "Open your first chest")
+	elif packs.openable_count() > 0 or not (st_packs["pending"] as Array).is_empty():
 		_add_red_dot(treasury_btn)
-	if MenuReveal.visible("treasury"):
-		pack_row.add_child(treasury_btn)
-	else:
-		treasury_btn.free()
 	var cargo_btn := _button("Cargo Hold", func() -> void: packs.show_cargo(), Color("6a4c93"))
 	cargo_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cargo_btn.custom_minimum_size = Vector2(0, 52)
 	cargo_btn.add_theme_font_size_override("font_size", 21)
-	if Collection.ready_count(st_packs, GameData.cards) > 0:
-		_add_red_dot(cargo_btn)
+	pack_row.add_child(cargo_btn)
 	if MenuReveal.visible("cargo") or MenuReveal.visible("bench"):
-		pack_row.add_child(cargo_btn)
 		targets["cargo"] = cargo_btn
 		targets["bench"] = cargo_btn
+		if Collection.ready_count(st_packs, GameData.cards) > 0:
+			_add_red_dot(cargo_btn)
 	else:
-		cargo_btn.free()
-	if pack_row.get_child_count() > 0:
-		box.add_child(pack_row)
-	else:
-		pack_row.free()
+		_lock_entry(cargo_btn, "Opens when a card is ready to merge")
+	box.add_child(pack_row)
 	var play := _button("Play" if SaveData.cleared_count() == 0 else "Continue", _on_play_pressed)
 	play.custom_minimum_size = Vector2(0, 84)
 	play.add_theme_font_size_override("font_size", 34)
@@ -776,10 +774,11 @@ func show_menu() -> void:
 	link.pressed.connect(func() -> void:
 		sfx.play("click")
 		show_howto())
-	if MenuReveal.visible("howto"):
-		box.add_child(link)
-	else:
-		link.free()
+	box.add_child(link)
+	if not MenuReveal.visible("howto"):
+		link.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		link.custom_minimum_size = Vector2(230, 38)
+		_lock_entry(link, "Clear stage 1")
 	# Version number, small and faint in the corner.
 	var ver := Label.new()
 	ver.text = "v%s" % str(ProjectSettings.get_setting("application/config/version", "0.1.0"))
@@ -805,36 +804,61 @@ func show_menu() -> void:
 	_introduce_menu(targets)
 
 
-## Row of the menu's extra places (Daily Haul once it is open, and the Captain's Log), with a red dot when
+## Turns a menu button into a locked entry: dimmed, with a padlock; a tap only says how to open it.
+func _lock_entry(b: Button, reason: String) -> void:
+	for c in b.pressed.get_connections():
+		b.pressed.disconnect(c["callable"])
+	b.set_meta("locked", reason)
+	b.modulate = Color(0.66, 0.66, 0.7)
+	b.pressed.connect(func() -> void:
+		sfx.play("click", 0.6)
+		_toast(reason))
+	var lock := Control.new()
+	lock.name = "lock"
+	lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lock.anchor_left = 1.0  # on the top right corner, clear of the words
+	lock.anchor_right = 1.0
+	lock.offset_left = -26.0
+	lock.offset_right = -4.0
+	lock.offset_top = -8.0
+	lock.offset_bottom = 16.0
+	lock.draw.connect(func() -> void:
+		var body := UiKit.panel_style(Color(1.0, 0.9, 0.6), Color("5a3a22"), 2, 4)
+		body.shadow_size = 0
+		lock.draw_arc(Vector2(11.0, 10.0), 6.0, PI, TAU, 14, Color("5a3a22"), 6.0)
+		lock.draw_arc(Vector2(11.0, 10.0), 6.0, PI, TAU, 14, Color(1.0, 0.9, 0.6), 3.0)
+		lock.draw_style_box(body, Rect2(2.0, 9.0, 18.0, 14.0))
+		lock.draw_circle(Vector2(11.0, 16.0), 2.5, Color("5a3a22")))
+	b.add_child(lock)
+
+
+## Row of the menu's extra places (Daily Haul and the Captain's Log), locked until reached, with a red dot when
 ## something waits.
 func _menu_features() -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
-	if SaveData.daily_haul_open() and MenuReveal.visible("daily"):
-		var haul := _button("Daily Haul", func() -> void: daily.show_start(), Color("3a6ea5"))
-		_add_icon(haul, "haul", 44.0)
-		haul.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		haul.custom_minimum_size = Vector2(0, 52)
-		haul.add_theme_font_size_override("font_size", 21)
+	var haul := _button("Daily Haul", func() -> void: daily.show_start(), Color("3a6ea5"))
+	_add_icon(haul, "haul", 44.0)
+	haul.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	haul.custom_minimum_size = Vector2(0, 52)
+	row.add_child(haul)
+	if not (SaveData.daily_haul_open() and MenuReveal.visible("daily")):
+		_lock_entry(haul, "Clear stage 10")
+	else:
 		var entry := SaveData.daily_entry(SaveData.today())
 		if entry.is_empty() or not bool(entry["paid"]):
 			_add_red_dot(haul)
-		row.add_child(haul)
-	if not MenuReveal.visible("log"):
-		for b in row.get_children():
-			_pad_for_icon(b)
-		return row
 	var log_btn := _button("Captain's Log", func() -> void: album.show(), Color("8a5a30"))
 	_add_icon(log_btn, "log", 44.0)
 	log_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	log_btn.custom_minimum_size = Vector2(0, 52)
-	log_btn.add_theme_font_size_override("font_size", 21)
-	if Album.waiting(SaveData.pack_state(), SaveData.best_stars()) or Achievements.waiting():
-		_add_red_dot(log_btn)
 	row.add_child(log_btn)
+	if not MenuReveal.visible("log"):
+		_lock_entry(log_btn, "Clear stage 10")
+	elif Album.waiting(SaveData.pack_state(), SaveData.best_stars()) or Achievements.waiting():
+		_add_red_dot(log_btn)
 	for b in row.get_children():
-		if row.get_child_count() == 2:
-			b.add_theme_font_size_override("font_size", 18)
+		b.add_theme_font_size_override("font_size", 18)
 		_pad_for_icon(b)
 	return row
 
