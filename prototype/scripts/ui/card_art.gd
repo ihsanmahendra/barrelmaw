@@ -51,7 +51,31 @@ static func draw(c: CanvasItem, rect: Rect2, card: Dictionary) -> void:
 		elif kinds.has("double"):
 			_number(c, Vector2(mid.x + 19.0, mid.y + 12.0), "x2", 28)
 		return
-	if kinds.has("free_turn"):
+	if kinds.has("clear_bottom"):  # Anchor Drop: an anchor falling on the bottom row
+		for k in 3:
+			PirateArt.draw_barrel(c, mid + Vector2(-34.0 + 19.0 * k, 15.0), 18.0, 22.0, [BALL_BLUE, BALL_YELLOW, BALL_RED][k])
+		_anchor(c, mid + Vector2(-15.0, -9.0), 17.0)
+		_number(c, mid + Vector2(24.0, 12.0), "+%d" % ammo, 28)
+	elif kinds.has("boomerang"):  # a ball that comes back
+		var path := PackedVector2Array()
+		for i in 15:
+			var a := PI * 0.15 - PI * 1.3 * float(i) / 14.0
+			path.append(mid + Vector2(-18.0, 2.0) + Vector2(cos(a), sin(a)) * 22.0)
+		_curved_arrow(c, path, FIRE_LIGHT)
+		_ball(c, mid + Vector2(-18.0, 4.0), 12.0, BALL_RED, str(count), 16)
+		_number(c, mid + Vector2(17.0, 12.0), "+%d" % ammo, 28)
+	elif kinds.has("cleanse"):  # Cooper: iron and skulls become plain barrels
+		SpecialArt.draw_special(c, mid + Vector2(-37.0, -10.0), 22.0, "iron", 2, 0.0)
+		SpecialArt.draw_special(c, mid + Vector2(-37.0, 14.0), 22.0, "curse", 1, 0.0)
+		_arrow(c, mid + Vector2(-23.0, 2.0), mid + Vector2(-9.0, 2.0), FIRE_LIGHT)
+		PirateArt.draw_barrel(c, mid + Vector2(5.0, 2.0), 24.0, 30.0, BALL_YELLOW)
+		_number(c, mid + Vector2(21.0, 12.0), "+%d" % ammo, 24)
+	elif kinds.has("powder"):  # Powder Charge: plain barrels become bombs
+		PirateArt.draw_barrel(c, mid + Vector2(-30.0, 1.0), 25.0, 31.0, BALL_RED)
+		_arrow(c, mid + Vector2(-13.0, 1.0), mid + Vector2(3.0, 1.0), FIRE_LIGHT)
+		SpecialArt.draw_special(c, mid + Vector2(23.0, 0.0), 38.0, "bomb", 1, 0.0)
+		_number(c, mid + Vector2(30.0, 21.0), "x%d" % count, 18)
+	elif kinds.has("free_turn"):
 		_compass(c, mid + Vector2(-20, 0), 26.0)
 		_cards(c, mid + Vector2(24, -3), 2, 0.74)
 		_number(c, mid + Vector2(22, 21), "+2", 21)
@@ -65,7 +89,7 @@ static func draw(c: CanvasItem, rect: Rect2, card: Dictionary) -> void:
 		_barrel_burst(c, mid + Vector2(-20, 0), [BALL_BLUE, BALL_YELLOW, BALL_RED])
 		_number(c, mid + Vector2(15, 11 if ammo == 0 else 4), "x%d" % count, 28)
 		if ammo > 0:
-			_number(c, mid + Vector2(17, 20), "+%d hit" % ammo, 14)
+			_number(c, mid + Vector2(17, 20), Lang.t("+%d hit") % ammo, 14)
 	elif kinds.has("chaos"):
 		_die(c, mid, 25.0)
 		_sparkle(c, mid + Vector2(-37, -9), 8.0, FIRE_LIGHT)
@@ -131,6 +155,18 @@ static func draw(c: CanvasItem, rect: Rect2, card: Dictionary) -> void:
 		_number(c, mid + Vector2(17, 12), "+%d" % count, 30)
 	elif kinds.has("extra_play"):
 		_extra_play_art(c, mid, "+1")
+
+
+## A ship's anchor, point down.
+static func _anchor(c: CanvasItem, center: Vector2, r: float) -> void:
+	var iron := Color("c9d1e0")
+	for pass_data in [[OUT, 7.0], [iron, 3.5]]:
+		var col: Color = pass_data[0]
+		var width: float = pass_data[1]
+		c.draw_line(center + Vector2(0, -r * 0.6), center + Vector2(0, r), col, width, true)
+		c.draw_line(center + Vector2(-r * 0.55, -r * 0.3), center + Vector2(r * 0.55, -r * 0.3), col, width, true)
+		c.draw_arc(center + Vector2(0, r * 0.15), r * 0.85, PI * 0.12, PI * 0.88, 16, col, width, true)
+		c.draw_arc(center + Vector2(0, -r * 0.82), r * 0.22, 0.0, TAU, 12, col, width * 0.7, true)
 
 
 ## "Play another card": a card pushed along by a gust of wind.

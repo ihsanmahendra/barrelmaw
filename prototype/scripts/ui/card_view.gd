@@ -78,12 +78,17 @@ func _draw_level(dsz: Vector2, text_y: float, text_width: float) -> void:
 	draw_string(font, c + Vector2(-tw / 2.0, 5.5), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.25, 0.14, 0.04))
 	var bonus := CardLevels.bonus_text(_card, level)
 	if bonus != "":
-		draw_multiline_string(font, Vector2(20.0, text_y), "Lv %d: %s" % [level, bonus], HORIZONTAL_ALIGNMENT_CENTER, text_width, 12, 2, Color("2d6a34"))
+		draw_multiline_string(font, Vector2(20.0, text_y), Lang.t("Lv %d: %s") % [level, bonus], HORIZONTAL_ALIGNMENT_CENTER, text_width, 12, 2, Color("2d6a34"))
+
+
+## The card's description in the chosen language.
+func _desc() -> String:
+	return Lang.t(_card["desc"])
 
 
 ## Y position just under the description, where the level bonus text goes.
 func _bonus_y(desc_y: float, width: float, max_lines: int, font_size: int) -> float:
-	var size_px := ThemeDB.fallback_font.get_multiline_string_size(_card["desc"], HORIZONTAL_ALIGNMENT_CENTER, width, font_size, max_lines)
+	var size_px := ThemeDB.fallback_font.get_multiline_string_size(_desc(), HORIZONTAL_ALIGNMENT_CENTER, width, font_size, max_lines)
 	return desc_y + size_px.y + 2.0
 
 
@@ -134,7 +139,7 @@ func _draw() -> void:
 	# Icon and description. When the scaled card is taller than designed, spread them out.
 	var extra := maxf(0.0, dsz.y - 176.0)
 	UiKit.draw_card_icon(self, Rect2(r.position + Vector2(8, 42 + extra * 0.28), Vector2(r.size.x - 16, 56)), _card)
-	draw_multiline_string(ThemeDB.fallback_font, Vector2(r.position.x + 8, r.position.y + 116.0 + extra * 0.6), _card["desc"],
+	draw_multiline_string(ThemeDB.fallback_font, Vector2(r.position.x + 8, r.position.y + 116.0 + extra * 0.6), _desc(),
 		HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16.0, 14, 3 if k > 0.95 else 5, UiKit.INK)
 	_draw_level(dsz, r.position.y + 116.0 + extra * 0.6 + 44.0, r.size.x - 16.0)
 	if disabled:
@@ -189,10 +194,10 @@ func _draw_textured(rc: Color, hovered: bool, dsz: Vector2, frame_tex: Texture2D
 	# Long descriptions get a smaller font, so no words are cut off and the last line stays inside the frame.
 	var fsize := 13
 	var room := dsz.y - 17.0 - (desc_y - 13.0) - (14.0 if level > 1 else 0.0)
-	while fsize > 10 and ThemeDB.fallback_font.get_multiline_string_size(_card["desc"], HORIZONTAL_ALIGNMENT_CENTER, dsz.x - 40.0, fsize).y \
+	while fsize > 10 and ThemeDB.fallback_font.get_multiline_string_size(_desc(), HORIZONTAL_ALIGNMENT_CENTER, dsz.x - 40.0, fsize).y \
 			> minf(room, ThemeDB.fallback_font.get_height(fsize) * max_lines + 1.0):
 		fsize -= 1
-	draw_multiline_string(ThemeDB.fallback_font, Vector2(20, desc_y), _card["desc"],
+	draw_multiline_string(ThemeDB.fallback_font, Vector2(20, desc_y), _desc(),
 		HORIZONTAL_ALIGNMENT_CENTER, dsz.x - 40.0, fsize, max_lines, UiKit.INK)
 	_draw_level(dsz, _bonus_y(desc_y, dsz.x - 40.0, max_lines, fsize), dsz.x - 40.0)
 	if disabled:

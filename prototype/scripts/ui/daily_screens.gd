@@ -18,8 +18,8 @@ func _init(main) -> void:
 ## "27 November", or "Friday, 27 November" with the weekday.
 static func date_words(date: String, with_weekday: bool = false) -> String:
 	var d := Time.get_datetime_dict_from_unix_time(Time.get_unix_time_from_datetime_string(date))
-	var text := "%d %s" % [d["day"], MONTHS[int(d["month"]) - 1]]
-	return "%s, %s" % [WEEKDAYS[int(d["weekday"])], text] if with_weekday else text
+	var text := "%d %s" % [d["day"], Lang.t(MONTHS[int(d["month"]) - 1])]
+	return "%s, %s" % [Lang.t(WEEKDAYS[int(d["weekday"])]), text] if with_weekday else text
 
 
 func _panel(box: VBoxContainer) -> VBoxContainer:
@@ -67,10 +67,10 @@ func show_start() -> void:
 	_line(inner, "Same barrels and cards for everyone", 16, SOFT)
 	var chips := HBoxContainer.new()
 	chips.add_theme_constant_override("separation", 8)
-	chips.add_child(_chip("PAR", "%d turns" % DailyHaul.par(date), UiKit.CREAM))
+	chips.add_child(_chip("PAR", Lang.t("%d turns") % DailyHaul.par(date), UiKit.CREAM))
 	var best := "-"
 	if not entry.is_empty():
-		best = "%d turns" % int(entry["best"]["turns"]) if bool(entry["best"]["won"]) else "sunk"
+		best = Lang.t("%d turns") % int(entry["best"]["turns"]) if bool(entry["best"]["won"]) else "sunk"
 	chips.add_child(_chip("YOUR BEST", best, UiKit.CREAM))
 	var paid := not entry.is_empty() and bool(entry["paid"])
 	chips.add_child(_chip("REWARD", "claimed" if paid else str(DailyHaul.REWARD), UiKit.GOLD))
@@ -94,17 +94,17 @@ func show_result(date: String, result: Dictionary, paid: int) -> void:
 	box.add_child(ribbon)
 	var inner := _panel(box)
 	_line(inner, "Plundered!" if won else "Out of cannonballs", 34, UiKit.INK, true)
-	_line(inner, "%s - %s" % [date_words(date), Stages.picture(DailyHaul.stage_index(date))["name"]], 16, SOFT)
+	_line(inner, "%s - %s" % [date_words(date), Lang.t(Stages.picture(DailyHaul.stage_index(date))["name"])], 16, SOFT)
 	_line(inner, str(turns), 68, UiKit.INK, true)
-	_line(inner, "turn%s (par %d)" % ["" if turns == 1 else "s", par], 19, BROWN)
+	_line(inner, Lang.t("turn%s (par %d)") % [Lang.s(turns), par], 19, BROWN)
 	inner.add_child(_squares(turns, par))
 	_line(inner, "one square per turn, gold = over par", 15, SOFT)
 	if paid > 0:
-		_line(inner, "+%d Doubloons" % paid, 23, Color("a8651a"), true)
+		_line(inner, Lang.t("+%d Doubloons") % paid, 23, Color("a8651a"), true)
 	if not entry.is_empty():
 		var first: Dictionary = entry["first"]
-		var shared := "%d turns" % int(first["turns"]) if bool(first["won"]) else "not cleared"
-		_line(inner, "Shared score (first try): %s" % shared, 14, SOFT)
+		var shared := Lang.t("%d turns") % int(first["turns"]) if bool(first["won"]) else Lang.t("not cleared")
+		_line(inner, Lang.t("Shared score (first try): %s") % shared, 14, SOFT)
 	_line(inner, "v%s" % str(ProjectSettings.get_setting("application/config/version", "0.1.0")), 12, SOFT)
 	box.add_child(m._spacer())
 	box.add_child(m._button("Share", func() -> void: _share(date), Color("2a9d8f")))

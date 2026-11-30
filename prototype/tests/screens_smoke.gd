@@ -14,6 +14,9 @@ func check(cond: bool, msg: String) -> void:
 func _initialize() -> void:
 	GameData.ensure_loaded()
 	SaveData.path = "user://smoke_save.cfg"
+	Prefs.path = "user://smoke_prefs.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Prefs.path))
+	Prefs.set_value("language", "en")  # the checks read English text
 	SaveData.reset()
 	SaveData.tutorial_done = true
 	for k in 62:
@@ -29,6 +32,7 @@ func _initialize() -> void:
 		if GameData.cards[id]["rarity"] == "transcended":
 			Collection.add_copy(st, id, GameData.cards)
 	SaveData.save()
+	MenuReveal.show_all()
 	var scene: PackedScene = load(str(ProjectSettings.get_setting("application/run/main_scene")))
 	var main: Control = scene.instantiate()
 	root.add_child(main)
@@ -90,9 +94,328 @@ func _initialize() -> void:
 	await _boss(main)
 	await _album(main)
 	await _loadout(main)
+	await _play_log(main)
+	await _color_symbols(main)
+	await _first_session(main)
+	await _indonesian(main)
+	await _posters(main)
+	await _voyage(main)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://smoke_save.cfg"))
 	print("Screens smoke test failures: ", failures)
 	quit(1 if failures > 0 else 0)
+
+
+## design/research/playtest-plan.md 3.2: every finished attempt adds exactly one line while the log is on.
+func _play_log(main: Control) -> void:
+	PlayLog.path = "user://smoke_playlog.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PlayLog.path))
+	main._begin_stage(0, Stages.deck_for(0))
+	await process_frame
+	check(main._attempt == null and PlayLog.lines().is_empty(), "nothing is logged while the switch is off")
+	main.show_menu()
+	PlayLog.set_on(true)
+	main._begin_stage(0, Stages.deck_for(0))
+	await process_frame
+	main._on_card_pressed(0)
+	main._on_fire_pressed()  # plays the previewed card
+	while main.busy:  # the player cannot leave while the card is still animating
+		await process_frame
+	main.show_map(0)
+	await process_frame
+	var lines := PlayLog.lines()
+	check(lines.size() == 1, "leaving a battle logs it once")
+	if lines.size() == 1:
+		var f := lines[0].split(",")
+		check(f.size() == PlayLog.FIELDS.size() and f[0] == "1" and f[1] == "quit" and f[6] == "1" and f[8] == "1",
+			"a quit line has every field: " + lines[0])
+	main.busy = false
+	main._begin_stage(0, Stages.deck_for(0))
+	await process_frame
+	main.battle.board.cells.fill("")
+	main.battle._check_end()
+	main._on_battle_over()
+	await process_frame
+	main.show_menu()
+	await process_frame
+	lines = PlayLog.lines()
+	check(lines.size() == 2 and lines[1].split(",")[1] == "win", "a win logs one line and the menu adds none")
+	PlayLog.set_on(false)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PlayLog.path))
+	PlayLog.path = "user://playlog.cfg"
+
+
+## design/accessibility/color-symbols.md: off by default, changes the battle at once, survives a restart.
+func _color_symbols(main: Control) -> void:
+	check(not Prefs.color_symbols(), "color symbols are off by default")
+	main._begin_stage(0, Stages.deck_for(0))
+	await process_frame
+	check(not main._hint_symbol.visible, "no hint symbol while off")
+	var button: Button = main._symbols_button()
+	button.pressed.emit()
+	await process_frame
+	await process_frame
+	check(Prefs.color_symbols() and main._hint_symbol.visible, "switching on shows the symbols at once")
+	Prefs.forget()
+	check(Prefs.color_symbols(), "the setting survives a restart")
+	for letter in GameData.palette:
+		check(ColorSymbols.ORDER.contains(letter) and ColorSymbols.letter_of(GameData.color_of(letter)) == letter,
+			"every palette color has a symbol: " + letter)
+	button.pressed.emit()
+	check(not Prefs.color_symbols() and not main._hint_symbol.visible, "switching off hides them")
+	button.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Prefs.path))
+	main.show_menu()
+	await process_frame
+
+
+## design/gdd/first-session.md section 8.
+func _menu_texts(main: Control) -> Array:
+	await process_frame
+	await process_frame
+	var out: Array = []
+	for n in main.screen.find_children("*", "Button", true, false):
+		out.append((n as Button).text)
+	return out
+
+
+func _first_session(main: Control) -> void:
+	main._intro_closed.emit()
+	await process_frame
+	SaveData.reset()
+	main.show_menu()
+	var texts: Array = await _menu_texts(main)
+	check(texts == ["Play"] and main.gear_button.visible, "a new save shows exactly Play and the gear: " + str(texts))
+	SaveData.record(0, 1)
+	main.show_menu()
+	texts = await _menu_texts(main)
+	check(texts.has("Claim your daily crate") and texts.has("How to play") and not texts.has("Treasury") and not texts.has("Captain's Log"),
+		"after stage 1 the daily crate appears: " + str(texts))
+	check(SaveData.menu_flag("told_crate"), "its bubble is shown once")
+	var st := SaveData.pack_state()
+	Rewards.daily_claim(st, SaveData.today())
+	SaveData.save()
+	main.show_menu()
+	texts = await _menu_texts(main)
+	check(texts.has("Treasury"), "the first crate brings the Treasury")
+	for k in range(1, 10):
+		SaveData.record(k, 1)
+	main.show_menu()
+	await process_frame
+	check(main._intro_open != null, "stage 10 introduces the Daily Haul with a card")
+	main._intro_closed.emit()
+	await process_frame
+	await process_frame
+	check(main._intro_open != null, "then the Captain's Log")
+	main._intro_closed.emit()
+	await process_frame
+	texts = await _menu_texts(main)
+	check(texts.has("Daily Haul") and texts.has("Captain's Log"), "both buttons are there: " + str(texts))
+	main.show_menu()
+	await process_frame
+	check(main._intro_open == null, "each card appears once")
+	SaveData.reset()
+	main.show_menu()
+	texts = await _menu_texts(main)
+	check(texts == ["Play"], "reset hides them again")
+	# A save from before the staged menu keeps its buttons and gets no introductions.
+	var old := ConfigFile.new()
+	var stars := {}
+	for k in 45:
+		stars[str(k)] = 2
+	old.set_value("progress", "stars", stars)
+	old.set_value("progress", "tutorial_done", true)
+	old.save(SaveData.path)
+	SaveData.reload_from_disk()
+	main.show_menu()
+	texts = await _menu_texts(main)
+	for wanted in ["Daily Haul", "Captain's Log", "Treasury", "Cargo Hold", "Continue", "How to play"]:
+		check(texts.has(wanted), "an old save shows " + wanted)
+	check(main._intro_open == null and main.find_children("bubble*", "Button", false, false).is_empty(), "and no bubble")
+	# Stuck: two losses without a preview bring the hint, four bring advice.
+	SaveData.note_attempt(44, false, false)
+	check(not SaveData.wants_preview_hint(44), "one loss: no hint")
+	SaveData.note_attempt(44, false, false)
+	check(SaveData.wants_preview_hint(44) and not SaveData.wants_preview_hint(43), "two losses on a stage: hint")
+	main._begin_stage(44, Stages.deck_for(44))
+	await process_frame
+	await process_frame
+	check(main._hint_bubble.size() == 1, "the hint points at the hand")
+	main._intro_closed.emit()
+	await process_frame
+	main._on_card_pressed(0)
+	check(main._hint_bubble.is_empty(), "tapping a card closes it")
+	SaveData.note_attempt(44, false, true)
+	SaveData.note_attempt(44, false, true)
+	check(SaveData.losses_in_row(44) == 4 and not SaveData.wants_preview_hint(44), "four losses, and they have previewed since")
+	check(main._stuck_advice(44).begins_with("Stuck?"), "advice after four losses")
+	SaveData.note_attempt(44, true, true)
+	check(SaveData.losses_in_row(44) == 0, "a win starts over")
+	main.show_menu()
+	await process_frame
+
+
+## design/localization/indonesian.md: the whole file is usable, and the game builds its text in either language.
+func _placeholders(text: String) -> Array:
+	var out: Array = []
+	var re := RegEx.create_from_string("%[sd]")
+	for m in re.search_all(text):
+		out.append(m.get_string())
+	return out
+
+
+func _indonesian(main: Control) -> void:
+	var strings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Lang.FILE))["strings"]
+	for key in strings:
+		check(_placeholders(key) == _placeholders(strings[key]), "same %s and %d in the translation of: " + key)
+	for id in GameData.card_order:
+		check(strings.has(GameData.cards[id]["desc"]), "card description translated: " + id)
+		check(str(strings.get(GameData.cards[id]["desc"], "")).length() <= 62, "translation fits on a card: " + id)
+		check(not strings.has(GameData.cards[id]["name"]), "card names stay English: " + id)
+	for i in Stages.TOTAL:
+		check(strings.has(Stages.picture(i)["name"]), "picture name translated: " + str(Stages.picture(i)["name"]))
+	for kept in ["Barrelmaw", "Ghost Tide", "Iron Kraken", "Skull Storm", "Powder Keg", "Iron Hull", "Short Hand"]:
+		check(not strings.has(kept), "kept in English: " + kept)
+	check(Lang.t("Play") == "Play" and Lang.num(2000) == "2000" and Lang.s(2) == "s", "English by choice")
+	Lang.set_language("id")
+	check(Lang.t("Play") == "Main" and Lang.num(1234567) == "1.234.567" and Lang.s(2) == "", "Indonesian words and numbers")
+	check(Lang.t("Not a known line") == "Not a known line", "a missing line stays English")
+	check(DailyScreens.date_words("2026-11-27", true) == "Jumat, 27 November", "dates in Indonesian")
+	check(Stages.title(0) == "Stage 1  -  Hati", "stage title in Indonesian")
+	# Build every kind of screen once: a bad format string would print a script error.
+	main.show_menu()
+	await process_frame
+	main.show_map(10)
+	await process_frame
+	main._open_popup(9)
+	await process_frame
+	main._close_popup()
+	main._begin_stage(9, Stages.deck_for(9))
+	await process_frame
+	await process_frame
+	if main._intro_open != null:
+		main._intro_closed.emit()
+		await process_frame
+	main._on_card_pressed(0)
+	await process_frame
+	check(main.hint_label.text.begins_with("Intip: "), "preview line in Indonesian: " + main.hint_label.text)
+	main.battle.pruned_balls_last = [{"color": "R", "ammo": 2}, {"color": "B", "ammo": 1}]
+	main._announce_removed_balls()
+	check(main._removed_note.contains("merah atau biru"), "removed note in Indonesian: " + main._removed_note)
+	main.show_stage_result(true)
+	await process_frame
+	main.show_stage_result(false)
+	await process_frame
+	main.packs.show_treasury()
+	await process_frame
+	main.packs.show_market()
+	await process_frame
+	main.packs.show_cargo()
+	await process_frame
+	main.packs._show_detail("power_shot")
+	await process_frame
+	main.packs._close_detail()
+	main.daily.show_start()
+	await process_frame
+	main.album.show()
+	await process_frame
+	Lang.set_language("en")
+	check(Lang.t("Play") == "Play", "and back to English")
+	main.show_menu()
+	await process_frame
+
+
+## design/gdd/achievements.md: the screen builds, claims pay, and a battle records its deeds.
+func _posters(main: Control) -> void:
+	SaveData.reset()
+	MenuReveal.show_all()
+	for k in 10:
+		SaveData.record(k, 3)
+	for p in Album.pages():
+		for kind in Album.KINDS:
+			Album.claim(SaveData.pack_state(), p, kind, SaveData.best_stars())
+	main.show_menu()
+	await process_frame
+	await process_frame
+	main.album.show()
+	await process_frame
+	var claim: Button = null
+	for n in main.screen.find_children("poster_first_blood", "PanelContainer", true, false):
+		claim = n.find_child("claim", true, false)
+	check(claim != null, "with only a poster waiting, the Log opens on the posters")
+	var before := int(SaveData.pack_state()["doubloons"])
+	if claim != null:
+		claim.pressed.emit()
+		await process_frame
+	check(int(SaveData.pack_state()["doubloons"]) == before + 20, "claiming First Blood pays 20")
+	main._begin_stage(11, Stages.deck_for(11))
+	await process_frame
+	await process_frame
+	if main._intro_open != null:
+		main._intro_closed.emit()
+		await process_frame
+	main.battle.board.cells.fill("")
+	main.battle.board.cells[0] = main.battle.queue[0]["color"]
+	main.battle.queue.append({"color": "R", "ammo": 12})
+	main._on_fire_pressed()
+	main._on_battle_over()
+	await process_frame
+	check(main.battle.won and SaveData.deed("no_cards"), "a win without a card is noted")
+	main.show_menu()
+	await process_frame
+
+
+## design/gdd/weekly-voyage.md: hearts, results and rewards through the real screens.
+func _voyage(main: Control) -> void:
+	SaveData.reset()
+	MenuReveal.show_all()
+	for k in 19:
+		SaveData.record(k, 2)
+	main.show_menu()
+	await process_frame
+	await process_frame
+	check(main.screen.find_child("voyage", true, false) == null, "no voyage before stage 20")
+	SaveData.record(19, 2)
+	main.show_menu()
+	await process_frame
+	await process_frame
+	check(main.screen.find_child("voyage", true, false) != null, "the voyage opens after stage 20")
+	main.voyage.show_start()
+	await process_frame
+	var state := SaveData.voyage()
+	var full: int = int(state["hearts"])
+	main._begin_voyage()
+	await process_frame
+	await process_frame
+	check(main._voyage_step == 0 and int(state["hearts"]) == full - 1, "starting takes a heart")
+	if main._intro_open != null:
+		main._intro_closed.emit()
+		await process_frame
+	var gold := int(SaveData.pack_state()["doubloons"])
+	main.battle.board.cells.fill("")
+	main.battle._check_end()
+	main._on_battle_over()
+	await process_frame
+	check(int(state["cleared"]) == 1 and int(state["hearts"]) == full, "a win gives the heart back")
+	check(int(SaveData.pack_state()["doubloons"]) == gold + 20 and SaveData.stars(main.stage) <= 2, "stage 1 pays 20, and no stars")
+	main._begin_voyage()
+	await process_frame
+	main._options_quit()
+	await process_frame
+	check(int(state["hearts"]) == full - 1 and int(state["cleared"]) == 1, "quitting costs a heart")
+	while Voyage.can_start(state):
+		main._begin_voyage()
+		await process_frame
+		_lose_with(main, 9)
+		main._on_battle_over()
+		await process_frame
+	check(int(state["hearts"]) == 0 and main.screen.find_child("sail", true, false) == null, "no hearts, no more stages")
+	main._begin_voyage()
+	await process_frame
+	check(main._voyage_step == -1, "starting without hearts shows the voyage instead")
+	SaveData.reload_from_disk()
+	check(int(SaveData.voyage()["hearts"]) == 0 and int(SaveData.voyage()["cleared"]) == 1, "hearts and progress survive a restart")
+	main.show_menu()
+	await process_frame
 
 
 func _lose_with(main: Control, barrels: int) -> void:

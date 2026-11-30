@@ -56,6 +56,7 @@ const STAMP_SLAM: float = 0.3
 var preview: Array = []
 ## Cells a card being previewed would remove itself (shown crossed out in orange).
 var card_preview: Array = []
+var kind_preview: Dictionary = {}  # Vector2i -> special kind a previewed card gives that barrel ("" is plain)
 
 # Shot sequence state.
 var _shots: Array = []  # launch, land, from, to, color, cells, anchor, index, kind, launched, landed
@@ -107,6 +108,12 @@ func set_battle(b: Battle) -> void:
 	queue_redraw()
 
 
+## Draws everything again, for a setting that changes how barrels look.
+func redraw_all() -> void:
+	queue_redraw()
+	_overlay.queue_redraw()
+
+
 ## A boss strike has happened in the rules: keep those cells looking as before until play_strike().
 func hold_strike(strikes: Array) -> void:
 	_held.clear()
@@ -124,9 +131,10 @@ func play_strike(rule: String) -> void:
 	set_process(true)
 
 
-func set_preview(cells: Array, from_card: Array = []) -> void:
+func set_preview(cells: Array, from_card: Array = [], changed: Dictionary = {}) -> void:
 	preview = cells
 	card_preview = from_card
+	kind_preview = changed
 	set_process(true)
 	_overlay.queue_redraw()
 	queue_redraw()
@@ -308,7 +316,7 @@ func _process(delta: float) -> void:
 			alive_blasts.append(bl)
 	_blasts = alive_blasts
 	var animating := _seq_active or _strike_t >= 0.0 or _cel >= 0.0 or not (_flashes.is_empty() and _parts.is_empty() and _popups.is_empty() and _rings.is_empty() and _blasts.is_empty()) or _shake > 0.0
-	var pulsing := not (preview.is_empty() and card_preview.is_empty()) or _has_specials()
+	var pulsing := not (preview.is_empty() and card_preview.is_empty() and kind_preview.is_empty()) or _has_specials()
 	_apply_shake()
 	if animating or _was_animating:  # once more after the last effect, to clear it
 		_fx.queue_redraw()
@@ -359,7 +367,8 @@ func _step_sequence() -> void:
 
 
 ## Floating text. A new one that would print over an older one starts above it instead.
-func _add_popup(pos: Vector2, text: String, fs: int, color: Color) -> void:
+func _add_popup(pos: Vector2, source: String, fs: int, color: Color) -> void:
+	var text := Lang.t(source)
 	var at := pos
 	var moved := true
 	while moved:
@@ -393,11 +402,11 @@ func _special_effect(ev: Dictionary, cs: float, origin: Vector2) -> void:
 			_add_popup(pos + Vector2(0, -cs * 0.4), "BOOM!", 30, Color("ff9a3c"))
 		"ammo":
 			_burst(pos, Color("ffd166"), cs * 1.2, 10)
-			_add_popup(pos + Vector2(0, -cs * 0.4), "+%d hits" % int(ev["amount"]), 30, Color("ffd166"))
+			_add_popup(pos + Vector2(0, -cs * 0.4), Lang.t("+%d hits") % int(ev["amount"]), 30, Color("ffd166"))
 		"curse":
 			_burst(pos, Color("8e3fd6"), cs * 1.2, 10)
 			_shake = maxf(_shake, 5.0)
-			_add_popup(pos + Vector2(0, -cs * 0.4), "-%d hits" % int(ev["amount"]), 30, Color("c77dff"))
+			_add_popup(pos + Vector2(0, -cs * 0.4), Lang.t("-%d hits") % int(ev["amount"]), 30, Color("c77dff"))
 		"iron":
 			_burst(pos, Color("b9c0d4"), cs, 6)
 			_add_popup(pos + Vector2(0, -cs * 0.3), "CLANG!", 22, Color("d6dbe8"))
@@ -506,7 +515,7 @@ func _draw() -> void:
 			if letter == "":
 				var key := Vector2i(x, y)
 				if _pending.has(key):
-					barrels.append([r, _pending[key][1]])  # removed, but its cannonball has not landed yet
+					barrels.append([r, _pending[key][1], _pending[key][2] != ""])  # removed, but its cannonball has not landed yet
 				elif ghost != "":
 					var g := GameData.color_of(ghost)
 					g.a = 0.14
@@ -519,11 +528,15 @@ func _draw() -> void:
 				draw_rect(r.grow(GAP / 2.0), tile)  # no rounded corner: a plain rectangle batches
 			else:
 				round_tiles.append([x, y, r.grow(GAP / 2.0), tile])
-			barrels.append([r, GameData.color_of(letter)])
+			barrels.append([r, GameData.color_of(letter), bd.get_special(x, y) != "" and not _held.has(Vector2i(x, y))])
 	for tile in round_tiles:
 		_draw_silhouette_tile(bd, tile[0], tile[1], tile[2], tile[3], cs)
 	for barrel in barrels:
 		_draw_barrel_cell(barrel[0], barrel[1])
+	if Prefs.color_symbols():  # after all barrels, so each atlas stays one batch
+		for barrel in barrels:
+			if not barrel[2]:  # a special barrel's symbol goes on the overlay, over its icon
+				ColorSymbols.draw_on_barrel(self, ColorSymbols.letter_of(barrel[1]), barrel[0])
 ## Blasts, cannonballs in flight, flashes, debris, the win celebration and floating texts.
 func _draw_effects() -> void:
 	if battle == null:
@@ -606,15 +619,21 @@ func _draw_overlay() -> void:
 	for y in bd.h:
 		for x in bd.w:
 			var kind := bd.get_special(x, y)
+			if kind_preview.has(Vector2i(x, y)):
+				kind = kind_preview[Vector2i(x, y)]  # what the previewed card turns this barrel into
 			if kind != "" and not _held.has(Vector2i(x, y)):
 				SpecialArt.draw_cached(_overlay, origin + (Vector2(x, y) + Vector2(0.5, 0.5)) * cs, _icon_size(cs, kind), kind, bd.get_hp(x, y), now)
+				if Prefs.color_symbols():
+					ColorSymbols.draw_on_barrel(_overlay, bd.get_c(x, y), _cell_rect(x, y, cs, origin), true)
 	for pc in _pending.keys():
 		var pk: String = _pending[pc][2]
 		if pk != "":
 			SpecialArt.draw_cached(_overlay, origin + (Vector2(pc) + Vector2(0.5, 0.5)) * cs, _icon_size(cs, pk), pk, 1, now)
+			if Prefs.color_symbols():
+				ColorSymbols.draw_on_barrel(_overlay, ColorSymbols.letter_of(_pending[pc][1]), _cell_rect(pc.x, pc.y, cs, origin), true)
 	if _strike_t >= 0.0:
 		_draw_strike(cs, origin)
-	if _seq_active or _strike_t >= 0.0 or not _held.is_empty() or (preview.is_empty() and card_preview.is_empty()):
+	if _seq_active or _strike_t >= 0.0 or not _held.is_empty() or (preview.is_empty() and card_preview.is_empty() and kind_preview.is_empty()):
 		_overlay.draw_set_transform(Vector2.ZERO)
 		return
 	if not preview.is_empty():
@@ -625,6 +644,14 @@ func _draw_overlay() -> void:
 		_outline.set_corner_radius_all(int(cs * 0.3))
 		for c in preview:
 			_outline.draw(canvas, _cell_rect(c.x, c.y, cs, origin).grow(1.0))
+	if not kind_preview.is_empty():  # barrels that change kind: a green ring
+		var pulse3 := 0.65 + 0.35 * sin(float(Time.get_ticks_msec()) / 150.0)
+		_outline.bg_color = Color(0.3, 1.0, 0.55, 0.12 * pulse3)
+		_outline.set_border_width_all(4)
+		_outline.border_color = Color(0.35, 1.0, 0.55, pulse3)
+		_outline.set_corner_radius_all(int(cs * 0.3))
+		for c in kind_preview:
+			_outline.draw(canvas, _cell_rect(c.x, c.y, cs, origin).grow(-1.0))
 	if not card_preview.is_empty():
 		var pulse2 := 0.65 + 0.35 * sin(float(Time.get_ticks_msec()) / 140.0)
 		for c in card_preview:

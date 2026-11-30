@@ -12,6 +12,7 @@ func _initialize() -> void:
 	SaveData.tutorial_done = true
 	for k in 8:
 		SaveData.record(k, 2)
+	MenuReveal.show_all()
 	var scene: PackedScene = load("res://scenes/main.tscn")
 	main = scene.instantiate()
 	root.add_child(main)

@@ -80,7 +80,7 @@ func test_art_import() -> void:
 
 
 func test_data() -> void:
-	check(GameData.cards.size() >= 30 and GameData.cards.size() <= 40, "card count in 30-40, got %d" % GameData.cards.size())
+	check(GameData.cards.size() == 41, "37 cards and the four chest-only keepers, got %d" % GameData.cards.size())
 	check(GameData.pictures.size() == Stages.TOTAL, "20 pictures, one per stage")
 	for id in GameData.starter_deck:
 		check(GameData.cards.has(id), "starter card exists: " + str(id))
@@ -224,7 +224,8 @@ func test_specials() -> void:
 	# Stage specials appear gradually.
 	check(Stages.specials_for(0).is_empty() and Stages.specials_for(1).is_empty(), "no specials on stages 1-2")
 	check(Stages.specials_for(2).has("bomb") and not Stages.specials_for(2).has("iron"), "bombs from stage 3")
-	check(Stages.specials_for(11).has("curse") and Stages.specials_for(11).has("iron"), "skulls by stage 12")
+	check(Stages.specials_for(12).has("curse") and Stages.specials_for(12).has("iron") and not Stages.specials_for(11).has("curse"), "skulls from stage 13")
+	check(Stages.specials_for(3).has("ammo") and not Stages.specials_for(2).has("ammo"), "crates from stage 4")
 	for i in Stages.TOTAL:
 		var total := 0
 		for k in Stages.specials_for(i):
@@ -327,6 +328,8 @@ func test_unlocks() -> void:
 	for id in GameData.card_order:
 		if GameData.cards[id]["rarity"] == "transcended":
 			check(not seen.has(id), "Transcended cards are chest-only, not unlocked by stages: " + str(id))
+		elif Collection.CHEST_ONLY.has(id):
+			check(not seen.has(id), "the new keepers are chest-only too: " + str(id))
 		else:
 			stage_cards += 1
 	check(seen.size() == stage_cards, "starter deck plus unlocks cover all %d stage cards, got %d" % [stage_cards, seen.size()])
@@ -362,6 +365,12 @@ func test_save_data() -> void:
 	check(SaveData.is_unlocked(99) and SaveData.highest_unlocked() == 0, "debug mode opens every stage")
 	SaveData.set_debug_unlock(false)
 	check(not SaveData.is_unlocked(99), "debug mode off locks them again")
+	var old := ConfigFile.new()  # a save from a build that still had the debug button switched on
+	old.load(SaveData.path)
+	old.set_value("progress", "debug_unlock", true)
+	old.save(SaveData.path)
+	SaveData.reload_from_disk()
+	check(not SaveData.is_unlocked(99), "an old save with debug on is locked again")
 	SaveData.record(0, 2)
 	check(SaveData.stars(0) == 2 and SaveData.is_unlocked(1) and not SaveData.is_unlocked(2), "clearing a stage unlocks the next")
 	SaveData.record(0, 1)

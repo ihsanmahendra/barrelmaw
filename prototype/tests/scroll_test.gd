@@ -24,6 +24,7 @@ func _initialize() -> void:
 	SaveData.tutorial_done = true
 	for k in 62:
 		SaveData.record(k, 2)
+	MenuReveal.show_all()
 	var st := SaveData.pack_state()
 	for c in PackConfig.chests:
 		Packs.grant(st, str(c["id"]), 3)

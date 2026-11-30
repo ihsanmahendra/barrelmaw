@@ -66,9 +66,9 @@ func _draw_queue() -> void:
 		var center := Vector2(x, 52.0)
 		PirateArt.draw_cannonball(self, center, r, balls[i][0], balls[i][1], int(r * 0.95))
 		if i == 0:
-			var w := font.get_string_size("NEXT", HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-			draw_string_outline(font, Vector2(x - w / 2.0, 20.0), "NEXT", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color(0.1, 0.07, 0.05, 0.8))
-			draw_string(font, Vector2(x - w / 2.0, 20.0), "NEXT", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UiKit.GOLD)
+			var w := font.get_string_size(Lang.t("NEXT"), HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+			draw_string_outline(font, Vector2(x - w / 2.0, 20.0), Lang.t("NEXT"), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color(0.1, 0.07, 0.05, 0.8))
+			draw_string(font, Vector2(x - w / 2.0, 20.0), Lang.t("NEXT"), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UiKit.GOLD)
 		x += r + balls[min(i + 1, 2)][2] + 5.0
 	# Arrow pointing along the queue: the left one goes first.
 	draw_line(Vector2(14.0, 74.0), Vector2(100.0, 74.0), Color(1, 1, 1, 0.6), 2.0)
@@ -111,9 +111,9 @@ func _draw_fire() -> void:
 	btn.border_color = Color("8f1d28")
 	btn.border_width_bottom = 5
 	draw_style_box(btn, Rect2(Vector2(10.0, 8.0), Vector2(98.0, 32.0)))
-	var tw := font.get_string_size("FIRE!", HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
-	draw_string_outline(font, Vector2(59.0 - tw / 2.0, 30.0), "FIRE!", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 4, Color(0.1, 0.06, 0.03, 0.8))
-	draw_string(font, Vector2(59.0 - tw / 2.0, 30.0), "FIRE!", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color.WHITE)
+	var tw := font.get_string_size(Lang.t("FIRE!"), HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+	draw_string_outline(font, Vector2(59.0 - tw / 2.0, 30.0), Lang.t("FIRE!"), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 4, Color(0.1, 0.06, 0.03, 0.8))
+	draw_string(font, Vector2(59.0 - tw / 2.0, 30.0), Lang.t("FIRE!"), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color.WHITE)
 	# Star counter with the turn limit.
 	var chip := StyleBoxFlat.new()
 	chip.bg_color = Color(0.2, 0.12, 0.07, 0.92)

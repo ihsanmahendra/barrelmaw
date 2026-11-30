@@ -35,3 +35,8 @@ func _draw() -> void:
 				continue
 			_sb.bg_color = GameData.color_of(ch)
 			draw_style_box(_sb, Rect2(origin + Vector2(x, y) * cs, Vector2(cs, cs)).grow(-1.0))
+	if not Prefs.color_symbols():
+		return
+	for y in h:
+		for x in String(rows[y]).length():
+			ColorSymbols.draw_on_barrel(self, String(rows[y])[x], Rect2(origin + Vector2(x, y) * cs, Vector2(cs, cs)))

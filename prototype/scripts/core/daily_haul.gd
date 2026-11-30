@@ -85,5 +85,5 @@ static func record(history: Dictionary, date: String, result: Dictionary) -> int
 
 static func share_text(date: String, result: Dictionary) -> String:
 	var turns := int(result["turns"])
-	var score := "cleared in %d turn%s" % [turns, "" if turns == 1 else "s"] if bool(result["won"]) else "not cleared"
-	return "Barrelmaw daily %s: %s (par %d)" % [date, score, par(date)]
+	var score := Lang.t("cleared in %d turn%s") % [turns, Lang.s(turns)] if bool(result["won"]) else Lang.t("not cleared")
+	return Lang.t("Barrelmaw daily %s: %s (par %d)") % [date, score, par(date)]

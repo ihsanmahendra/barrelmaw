@@ -21,6 +21,10 @@ func run() -> void:
 	test_boss_rules()
 	test_album()
 	test_loadout()
+	test_play_log()
+	test_achievements()
+	test_voyage()
+	test_new_cards()
 	SaveData.reset()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveData.path))
 	SaveData.path = path
@@ -232,3 +236,228 @@ func test_loadout() -> void:
 	check(not Collection.bench(st, "maelstrom", 100), "chest-only cards use the Captain's Slot instead")
 	Collection.bench(st, "skip", 40)
 	check(DailyHaul.new_battle("2026-11-27").draw_pile.size() + 3 == 34, "the daily keeps the full deck")
+
+
+## design/research/playtest-plan.md 3.2.
+func test_play_log() -> void:
+	var path := PlayLog.path
+	PlayLog.path = "user://feature_test_playlog.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PlayLog.path))
+	check(not PlayLog.is_on() and PlayLog.lines().is_empty(), "the play log starts off and empty")
+	check(PlayLog.start("1", _lost(8), false) == null, "no attempt is followed while off")
+	PlayLog.set_on(true)
+	check(PlayLog.is_on(), "the switch survives a reload")
+	var b := _lost(8)
+	var attempt := PlayLog.start("7", b, true)
+	attempt.finish("loss", b)
+	var f := PlayLog.lines()[0].split(",")
+	check(f.size() == PlayLog.FIELDS.size() and f[0] == "7" and f[1] == "loss" and f[4] == "8" and f[13] == "1",
+		"the line holds the fields in order")
+	for i in PlayLog.MAX + 5:
+		PlayLog.append(str(i))
+	var all := PlayLog.lines()
+	check(all.size() == PlayLog.MAX and all[all.size() - 1] == str(PlayLog.MAX + 4), "only the last 500 lines are kept")
+	check(PlayLog.export_text().begins_with("stage,result,turns"), "the copied text starts with a header")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PlayLog.path))
+	PlayLog.path = path
+
+
+## design/gdd/achievements.md section 8: each condition, paid once, old saves claim the "save" posters.
+func test_achievements() -> void:
+	SaveData.reset()
+	var total := 0
+	for p in Achievements.POSTERS:
+		total += int(p[3])
+		check(not Achievements.claimable(p[0]), "nothing to claim on a new save: " + str(p[0]))
+	check(Achievements.POSTERS.size() == 20 and total == 1860, "twenty posters worth 1,860 Doubloons")
+	SaveData.record(0, 1)
+	check(Achievements.claimable("first_blood") and Achievements.waiting(), "first_blood")
+	for k in range(1, 10):
+		SaveData.record(k, 3)
+	check(Achievements.progress("clean_sweep") == Vector2i(9, 10), "nine in a row is not enough")
+	SaveData.record(10, 3)
+	check(Achievements.claimable("clean_sweep"), "clean_sweep")
+	var groups := {"elite_hunter": Stages.ELITE_RULES.keys(), "kraken_slayer": [20, 50, 80], "tide_turner": [10, 40, 70, 100],
+		"skull_collector": [30, 60, 90], "day_captain": [50], "night_captain": [100]}
+	for id in groups:
+		SaveData.reset()
+		var numbers: Array = groups[id]
+		for n in numbers:
+			check(not Achievements.claimable(id), "not before the last stage: " + str(id))
+			SaveData.record(int(n) - 1, 1)
+		check(Achievements.claimable(id), str(id))
+	SaveData.reset()
+	for k in Stages.TOTAL:
+		SaveData.record(k, 3)
+	check(Achievements.claimable("perfectionist"), "perfectionist")
+	var st := SaveData.pack_state()
+	st["level"]["power_shot"] = 3
+	check(Achievements.claimable("smith") and not Achievements.claimable("master_smith"), "smith at level 3")
+	st["level"]["power_shot"] = 5
+	check(Achievements.claimable("master_smith"), "master_smith")
+	for id in GameData.card_order:
+		if GameData.cards[id]["rarity"] == "transcended":
+			check(not Achievements.claimable("treasure_keeper"), "not with a Transcended card missing")
+			st["owned"][id] = true
+	check(Achievements.claimable("treasure_keeper"), "treasure_keeper")
+	for day in 30:
+		SaveData.note_daily_win("2026-11-%02d" % (day + 1))
+		SaveData.note_daily_win("2026-11-%02d" % (day + 1))
+		if day == 5:
+			check(not Achievements.claimable("regular"), "six days are not seven")
+	check(SaveData.daily_wins() == 30 and Achievements.claimable("regular") and Achievements.claimable("devoted"), "daily wins count once per date")
+	var b := Battle.new(["R".repeat(50)], ["skip", "skip", "skip", "skip", "skip", "skip"], 1.0, 3, 7)
+	b.removed_last = []
+	for k in 14:
+		b.removed_last.append(Vector2i(k, 0))
+	b.events_last = [{"kind": "bomb"}, {"kind": "bomb"}]
+	Achievements.note_shot(b)
+	check(not SaveData.deed("broadsider") and not SaveData.deed("powder_monkey"), "14 barrels and 2 bombs are not enough")
+	b.removed_last.append(Vector2i(14, 0))
+	b.events_last.append({"kind": "bomb"})
+	Achievements.note_shot(b)
+	check(SaveData.deed("broadsider") and SaveData.deed("powder_monkey") and not SaveData.deed("plunderer"), "broadsider and powder monkey")
+	for k in range(15, 40):
+		b.removed_last.append(Vector2i(k, 0))
+	Achievements.note_shot(b)
+	check(SaveData.deed("plunderer"), "plunderer")
+	b.queue = [{"color": "R", "ammo": 9}]
+	Achievements.note_win(b, 9, 0)
+	check(not SaveData.deed("frugal") and not SaveData.deed("no_cards") and not SaveData.deed("last_gasp"), "stage 10 does not count for no cards")
+	b.queue = [{"color": "R", "ammo": 10}]
+	Achievements.note_win(b, 10, 1)
+	check(SaveData.deed("frugal") and not SaveData.deed("no_cards"), "frugal; a played card spoils no cards")
+	b.last_shot_used = true
+	Achievements.note_win(b, 10, 0)
+	check(SaveData.deed("no_cards") and SaveData.deed("last_gasp"), "no_cards and last_gasp")
+	var gold := int(SaveData.pack_state()["doubloons"])
+	check(Achievements.claim("frugal") == 40 and Achievements.claim("frugal") == 0, "paid once")
+	SaveData.reload_from_disk()
+	check(Achievements.claim("frugal") == 0 and int(SaveData.pack_state()["doubloons"]) == gold + 40, "and still once after a reload")
+	SaveData.set_debug_unlock(true)
+	SaveData.reset()
+	SaveData.set_debug_unlock(true)
+	check(not Achievements.claimable("day_captain"), "debug unlock earns no poster")
+	SaveData.set_debug_unlock(false)
+
+
+## design/gdd/weekly-voyage.md section 8.
+func test_voyage() -> void:
+	check(Voyage.week_key("2026-11-30") == 202649 and Voyage.week_key("2026-12-06") == 202649 and Voyage.week_key("2026-12-07") == 202650, "weeks run Monday to Sunday")
+	check(Voyage.week_key("2027-01-03") == 202653 and Voyage.week_key("2027-01-04") == 202701, "the ISO year turns on a Monday")
+	var twists := {}
+	for n in 4:
+		var week := 202648 + n
+		twists[Voyage.twist(week)] = true
+		var stages: Array = Voyage.stages(week)
+		check(stages.size() == 5, "five stages")
+		for i in stages:
+			check(i + 1 >= 21 and i + 1 <= 99 and not Stages.is_boss(i), "stages 21 to 99 without bosses")
+			check(stages.count(i) == 1 and not Voyage.stages(week + 1).has(i), "no stage repeats this week or next")
+		var a := Voyage.new_battle(week, 0)
+		var b := Voyage.new_battle(week, 0)
+		check(a.board.cells == b.board.cells and a.board.special == b.board.special and a.queue == b.queue and a.hand == b.hand, "same week, same battle")
+		check(a.hand.size() == (2 if Voyage.twist(week) == "thin" else 3) and a.boss_rule == "", "hand size of the twist")
+		for step in 5:  # preview equals play for every card, over a few turns
+			var battle := Voyage.new_battle(week, step)
+			for turn in 3:
+				if battle.over:
+					break
+				for h in battle.hand.size():
+					var shown := battle.preview_card(h)
+					var copy := battle.clone()
+					copy.play_card(h)
+					check(shown["targets"] == copy.preview_targets() and shown["battle"].mods == copy.mods, "preview equals play, " + Voyage.twist(week))
+				battle.play_card(0)
+				battle.fire()
+	check(twists.size() == 4, "four twists rotate")
+	var cursed := Battle.new(["RRRR"], ["power_shot", "power_shot", "power_shot", "power_shot"], 1.0, 3, 1)
+	cursed.card_hit_bonus = Voyage.CURSED_BONUS
+	cursed.play_card(0)
+	check(cursed.mods["ammo"] == 5, "Cursed Week: a hit card gives 2 more")
+	SaveData.reset()
+	var state := SaveData.voyage("2026-11-30")
+	var gold := int(SaveData.pack_state()["doubloons"])
+	var crates := Packs.count(SaveData.pack_state(), "crate")
+	var irons := Packs.count(SaveData.pack_state(), "iron")
+	for k in 5:
+		check(SaveData.voyage_start("2026-11-30"), "can start stage %d" % (k + 1))
+		SaveData.voyage_win()
+	check(Voyage.complete(state) and not SaveData.voyage_start("2026-11-30"), "five wins complete it")
+	check(int(SaveData.pack_state()["doubloons"]) == gold + 20 and Packs.count(SaveData.pack_state(), "crate") == crates + 1
+		and Packs.count(SaveData.pack_state(), "iron") == irons + 1, "each reward is paid once")
+	check(int(SaveData.voyage("2026-11-23")["cleared"]) == 5, "a clock set back changes nothing")
+	check(int(SaveData.voyage("2026-12-07")["cleared"]) == 0, "next week starts fresh")
+	SaveData.voyage_start("2026-12-07")
+	SaveData.reload_from_disk()
+	var week2 := SaveData.voyage("2026-12-07")
+	check(int(week2["hearts"]) == Voyage.hearts_for(202650) - 1, "a closed game keeps the heart spent")
+
+
+## design/gdd/new-cards.md.
+func test_new_cards() -> void:
+	var deck := ["skip", "skip", "skip", "skip", "skip", "skip"]
+	var b := Battle.new(["RRRR", "BBBB"], deck, 1.0, 3, 5)
+	b.queue = [{"color": "R", "ammo": 2}, {"color": "B", "ammo": 3}]
+	b.hand = ["anchor_drop"]
+	b.play_card(0)
+	check(b.board.count() == 4 and b.removed_last.size() == 4 and b.board.get_c(0, 0) == "R" and b.mods["ammo"] == 2, "Anchor Drop smashes the lowest row and adds 2 hits")
+	b = Battle.new(["RRRR"], deck, 1.0, 3, 5)
+	b.board.set_special(0, 0, "iron")
+	b.board.set_special(1, 0, "curse")
+	b.board.set_special(2, 0, "bomb")
+	b.hand = ["cooper"]
+	b.play_card(0)
+	check(b.board.get_special(0, 0) == "" and b.board.get_hp(0, 0) == 1 and b.board.get_special(1, 0) == "" and b.board.get_special(2, 0) == "bomb" and b.mods["ammo"] == 4,
+		"Cooper turns iron and skulls plain and leaves bombs")
+	b = Battle.new(["RRRRRRRR", "BBBB"], deck, 1.0, 3, 5)
+	b.queue = [{"color": "R", "ammo": 2}]
+	b.hand = ["powder_charge"]
+	b.play_card(0)
+	var bombs := 0
+	for k in b.board.cells.size():
+		if b.board.special[k] == "bomb":
+			bombs += 1
+			check(b.board.cells[k] == "R", "bombs only in the next color")
+	check(bombs == 4, "Powder Charge makes 4 bombs")
+	b = Battle.new(["RRRR", "BBBB"], deck, 1.0, 3, 5)
+	b.queue = [{"color": "B", "ammo": 2}, {"color": "R", "ammo": 3}]
+	b.hand = ["boomerang"]
+	b.play_card(0)
+	check(b.queue.size() == 3 and b.queue[2] == {"color": "B", "ammo": 5} and b.mods["ammo"] == 1, "Boomerang sends a 5-hit copy to the back")
+	# Preview equals play at every level, on real stages.
+	for id in Collection.CHEST_ONLY:
+		for level in range(1, 6):
+			for index in [40, 55, 79]:
+				var cards: Array = []
+				cards.resize(8)
+				cards.fill(id)
+				var live := Stages.new_battle(index, cards, 300 + level + index, {id: level})
+				for turn in 3:
+					if live.over:
+						break
+					var shown := live.preview_card(0)
+					live.play_card(0)
+					var after: Battle = shown["battle"]
+					check(live.board.cells == after.board.cells and live.board.special == after.board.special and live.board.hp == after.board.hp
+						and live.queue == after.queue and live.preview_targets() == shown["targets"], "preview equals play: %s level %d" % [id, level])
+					live.fire()
+	# Chest-only: droppable from stage 20, in the deck once owned, benchable.
+	SaveData.reset()
+	var st := SaveData.pack_state()
+	for id in Collection.CHEST_ONLY:
+		var rarity: String = GameData.cards[id]["rarity"]
+		check(not Collection.pools(19, GameData.cards, st)[rarity].has(id) and Collection.pools(20, GameData.cards, st)[rarity].has(id), "droppable from stage 20: " + id)
+		check(not Collection.unlocked_ids(100, GameData.cards, st).has(id) and not Stages.deck_for(Stages.TOTAL - 1).has(id), "not yet usable, never a stage unlock: " + id)
+	var plain := Collection.deck_with_equipped(Stages.deck_for(45), st, 46, GameData.cards)
+	var res := Collection.add_copy(st, "cooper", GameData.cards)
+	check(bool(res["new"]) and st["owned"].has("cooper") and Collection.spare_of(st, "cooper") == 0, "the first copy is the card")
+	Collection.add_copy(st, "cooper", GameData.cards)
+	check(Collection.spare_of(st, "cooper") == 1, "later copies are spares")
+	var deck_now := Collection.deck_with_equipped(Stages.deck_for(45), st, 46, GameData.cards)
+	check(deck_now.size() == plain.size() + 1 and deck_now.count("cooper") == 1, "an owned card joins the deck")
+	check(Collection.deck_with_equipped(deck_now, st, 46, GameData.cards) == deck_now, "retrying adds no second copy")
+	check(not Collection.bench(st, "boomerang", 40) and Collection.bench(st, "cooper", 40), "only an owned chest card can be benched")
+	check(not Collection.deck_with_equipped(deck_now, st, 46, GameData.cards).has("cooper"), "a benched chest card leaves the deck")
+	check(DailyHaul.new_battle("2026-11-30").hand.size() > 0 and not Stages.deck_for(DailyHaul.DECK_INDEX).has("cooper"), "Daily Haul and Voyage decks are unchanged")
+	SaveData.reset()

@@ -270,12 +270,12 @@ func _night_banner(c: CanvasItem, yb: float) -> void:
 	var r := Rect2(Vector2((size.x - w) / 2.0, yb - band_c), Vector2(w, h))
 	if tex != null:
 		c.draw_texture_rect(tex, r, false)
-	var txt := "Night Seas"
+	var txt := Lang.t("Night Seas")
 	var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
 	var pos := Vector2(size.x / 2.0 - tw / 2.0, yb + 11.0)
 	c.draw_string_outline(font, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, 8, Color(0.35, 0.05, 0.08, 0.95))
 	c.draw_string(font, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, UiKit.CREAM)
-	var sub := "Stages 51 - 100"
+	var sub := Lang.t("Stages 51 - 100")
 	var sw := ThemeDB.fallback_font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
 	c.draw_string_outline(ThemeDB.fallback_font, Vector2(size.x / 2.0 - sw / 2.0, r.position.y - 6.0), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 5, Color(0, 0, 0, 0.7))
 	c.draw_string(ThemeDB.fallback_font, Vector2(size.x / 2.0 - sw / 2.0, r.position.y - 6.0), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("c9d6ff"))
@@ -320,8 +320,8 @@ func _draw_start_beach_fallback(t: float) -> void:
 
 func _draw_start_label() -> void:
 	var font := UiKit.bold_font()
-	draw_string_outline(font, Vector2(size.x / 2.0 - 40.0, size.y - 36.0), "START", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, 8, Color(0.3, 0.18, 0.08, 0.9))
-	draw_string(font, Vector2(size.x / 2.0 - 40.0, size.y - 36.0), "START", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, UiKit.CREAM)
+	draw_string_outline(font, Vector2(size.x / 2.0 - 40.0, size.y - 36.0), Lang.t("START"), HORIZONTAL_ALIGNMENT_LEFT, -1, 26, 8, Color(0.3, 0.18, 0.08, 0.9))
+	draw_string(font, Vector2(size.x / 2.0 - 40.0, size.y - 36.0), Lang.t("START"), HORIZONTAL_ALIGNMENT_LEFT, -1, 26, UiKit.CREAM)
 
 
 func _draw_compass() -> void:
