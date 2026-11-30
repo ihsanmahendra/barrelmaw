@@ -46,7 +46,12 @@ static func _rrect(rect: Rect2, radius: float, seg: int = 5) -> PackedVector2Arr
 	for cn in corners:
 		for i in range(seg + 1):
 			var a: float = float(cn[2]) + (PI / 2.0) * float(i) / float(seg)
-			pts.append(Vector2(float(cn[0]) + cos(a) * r, float(cn[1]) + sin(a) * r))
+			var p := Vector2(float(cn[0]) + cos(a) * r, float(cn[1]) + sin(a) * r)
+			# When the radius is half a side, two corners meet; a repeated point makes the fill fail.
+			if pts.is_empty() or p.distance_squared_to(pts[-1]) > 0.0001:
+				pts.append(p)
+	if pts[0].distance_squared_to(pts[-1]) <= 0.0001:
+		pts.remove_at(pts.size() - 1)
 	return pts
 
 
