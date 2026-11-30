@@ -16,19 +16,23 @@ func set_count(n: int) -> void:
 func _draw() -> void:
 	var layers := clampi(ceili(count / 4.0), 1, 3) if count > 0 else 1
 	for i in layers:
-		var off := Vector2(i * 3.0, -i * 3.0)
-		_sb.bg_color = back_color if count > 0 else back_color.darkened(0.5)
-		_sb.set_corner_radius_all(7)
-		_sb.set_border_width_all(3)
-		_sb.border_color = UiKit.CREAM if count > 0 else Color(0.7, 0.65, 0.55)
+		var off := Vector2(i * 2.5, -i * 3.0)
+		var r := Rect2(Vector2(14, 6) + off, Vector2(32, 34))
+		var face := back_color if count > 0 else back_color.darkened(0.55)
+		_sb.bg_color = face
+		_sb.set_corner_radius_all(6)
+		_sb.set_border_width_all(2)
+		_sb.border_color = Color("3a1f12")
 		_sb.shadow_color = Color(0, 0, 0, 0.3)
 		_sb.shadow_size = 3
-		var r := Rect2(Vector2(10, 6) + off, Vector2(40, 30))
 		draw_style_box(_sb, r)
-		if i == layers - 1:
+		if i == layers - 1:  # the gold inner line and gem of the card backs
+			var ink := Color("ffd98a") if count > 0 else Color(0.62, 0.55, 0.42)
+			draw_rect(r.grow(-4.5), ink, false, 1.6)
 			var c := r.get_center()
-			var d := PackedVector2Array([c + Vector2(0, -8), c + Vector2(8, 0), c + Vector2(0, 8), c + Vector2(-8, 0)])
-			draw_colored_polygon(d, Color(1, 1, 1, 0.5))
+			var gem := PackedVector2Array([c + Vector2(0, -8), c + Vector2(6, 0), c + Vector2(0, 8), c + Vector2(-6, 0)])
+			draw_colored_polygon(gem, ink)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -8), c + Vector2(0, 0), c + Vector2(-6, 0)]), ink.lightened(0.45))
 	var font := UiKit.bold_font()
 	var badge := Vector2(size.x - 16.0, 22.0)
 	draw_circle(badge, 14.0, UiKit.WOOD_DARK)

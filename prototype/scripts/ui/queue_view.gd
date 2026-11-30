@@ -141,6 +141,7 @@ func _draw() -> void:
 	var x := PIRATE_W + 8.0
 	var shown := 0
 	var first_center := Vector2.ZERO
+	DecoArt.ball_rack(self, PIRATE_W + 2.0, size.x - 6.0, size.y - 13.0)
 	for i in battle.queue.size():
 		var s: Dictionary = battle.queue[i]
 		var front := i == 0
@@ -159,7 +160,10 @@ func _draw() -> void:
 			if battle.mods["double"]:
 				ammo *= 2
 			var tag_y := center.y - r - 8.0
-			draw_string_outline(font, Vector2(x - 8.0, tag_y), "NEXT", HORIZONTAL_ALIGNMENT_CENTER, r * 2.0 + 16.0, 15, 5, Color(0.1, 0.07, 0.05, 0.8))
+			var tag := Rect2(Vector2(center.x - 31.0, tag_y - 15.0), Vector2(62.0, 19.0))
+			draw_rect(tag.grow(2.0), Color("3a1f12"))
+			draw_rect(tag, Color("b92b3a"))
+			draw_rect(Rect2(tag.position, Vector2(tag.size.x, 3.0)), Color("ef5a63"))
 			draw_string(font, Vector2(x - 8.0, tag_y), "NEXT", HORIZONTAL_ALIGNMENT_CENTER, r * 2.0 + 16.0, 15, Color("ffd166"))
 		PirateArt.draw_cannonball(self, center, r, col, str(ammo), int(r * 0.95))
 		x += r * 2.0 + 8.0

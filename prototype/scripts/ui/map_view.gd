@@ -199,6 +199,16 @@ func _draw_sea(c: CanvasItem, t: float) -> void:
 	_strip(c, 0.0, yb - band * 0.5 + 1.0, Color("050b22"), Color("0f2a58"))
 	if _visible(yb, 300.0):
 		_night_banner(c, yb)
+	var soft := DecoArt.glow()
+	var patch := maxi(0, int((_view_top - 200.0) / 120.0))
+	while patch * 120.0 < minf(size.y, _view_bottom + 200.0):  # deeper and shallower water
+		var at := Vector2(fposmod(float(patch) * 197.0, size.x), float(patch) * 120.0)
+		var wide := 150.0 + fposmod(float(patch) * 61.0, 120.0)
+		if absf(at.y - yb) > 150.0:
+			var deep := patch % 2 == 0
+			c.draw_texture_rect(soft, Rect2(at - Vector2(wide, wide * 0.4) / 2.0, Vector2(wide, wide * 0.4)), false,
+				Color(0.02, 0.2, 0.35, 0.2) if deep else Color(0.75, 1.0, 0.95, 0.18 if at.y > yb else 0.05))
+		patch += 1
 	var first := maxf(0.0, floorf((_view_top - 80.0) / 64.0)) * 64.0 + 40.0
 	var y := first
 	var row := int(first / 64.0)
@@ -487,8 +497,8 @@ func _draw_path() -> void:
 ## One dot of the path: gold once travelled.
 func _dot(pos: Vector2, cleared: bool) -> void:
 	BakedArt.draw(self, "dot:%s" % cleared, pos, Rect2(-7.0, -7.0, 14.0, 14.0), func(item: CanvasItem, at: Vector2) -> void:
-		item.draw_circle(at, 6.0 if cleared else 4.2, Color("8a5a1a") if cleared else Color(0.35, 0.22, 0.1, 0.55))
-		item.draw_circle(at, 4.5 if cleared else 3.0, UiKit.GOLD if cleared else Color(1, 0.96, 0.85, 0.8)))
+		item.draw_circle(at, 6.0 if cleared else 4.2, Color("8a5a1a") if cleared else Color(0.35, 0.22, 0.1, 0.55), true, -1.0, true)
+		item.draw_circle(at, 4.5 if cleared else 3.0, UiKit.GOLD if cleared else Color(1, 0.96, 0.85, 0.8), true, -1.0, true))
 
 
 ## The round stage button without its number or badges.

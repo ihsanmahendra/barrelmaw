@@ -39,7 +39,8 @@ back to the drawn vector versions in `scripts/ui/pirate_art.gd` and `beach_bg.gd
 
 Drawn in code in the same painted style: the card icons (`card_art.gd`, one silhouette per kind of effect), the
 chests (`chest_art.gd`), the win and lose scene (`result_art.gd`) and the reefs, ships and sea creatures on the
-map (`map_decor.gd`).
+map (`map_decor.gd`). Frames and dressing (board crate, map rope frame, cannonball rack, life ring,
+pearls, doubloons, card backs) are in `deco_art.gd`.
 
 ## Rules in short
 A turn has two steps: pick one card (tap it to preview, then Play) or skip, then press FIRE. The NEXT

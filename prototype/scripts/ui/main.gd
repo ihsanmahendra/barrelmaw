@@ -1594,9 +1594,11 @@ func show_map(focus: int = -1) -> void:
 	back.custom_minimum_size = Vector2(110, 52)
 	back.add_theme_font_size_override("font_size", 20)
 	header.add_child(back)
-	var title := _label("Treasure Map", 34, UiKit.GOLD, HORIZONTAL_ALIGNMENT_CENTER, true)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(title)
+	var sign_board := PanelContainer.new()  # the same wooden sign as the other screens' titles
+	sign_board.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.25, 0.15, 0.08, 0.94), Color("c99a2c"), 3, 18))
+	sign_board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sign_board.add_child(_label("Treasure Map", 28, UiKit.GOLD, HORIZONTAL_ALIGNMENT_CENTER, true, false))
+	header.add_child(sign_board)
 	var chip := Control.new()
 	chip.custom_minimum_size = Vector2(110, 52)
 	chip.draw.connect(func() -> void:
@@ -1628,12 +1630,9 @@ func show_map(focus: int = -1) -> void:
 	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	frame.draw.connect(func() -> void:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0, 0, 0, 0)
-		sb.set_corner_radius_all(20)
-		sb.set_border_width_all(7)
-		sb.border_color = Color("6b4a2f")
-		frame.draw_style_box(sb, Rect2(Vector2.ZERO, frame.size).grow(-1.0)))
+		var area := frame.size
+		BakedArt.draw(frame, "mapframe:%dx%d" % [int(area.x), int(area.y)], Vector2.ZERO, Rect2(Vector2(-4, -4), area + Vector2(8, 8)),
+			func(item: CanvasItem, at: Vector2) -> void: DecoArt.map_frame(item, Rect2(at, area).grow(-1.0))))
 	holder.add_child(frame)
 	# Button that jumps back to the current stage when it is scrolled out of view.
 	var target_stage := focus if focus >= 0 else SaveData.highest_unlocked()
@@ -1833,7 +1832,7 @@ func show_unlock(index: int) -> void:
 			cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			row.add_child(cv)
 		box.add_child(row)
-	box.add_child(_spacer())
+	box.add_child(ResultArt.new(true))  # a scene in the room below the cards; nothing on a short screen
 	box.add_child(_button("Let's go!", func() -> void:
 		SaveData.mark_intro_seen(index)
 		sfx.play("reward")

@@ -47,13 +47,36 @@ func _header(box: VBoxContainer, title: String, back: Callable, back_text: Strin
 	b.custom_minimum_size = Vector2(110, 52)
 	b.add_theme_font_size_override("font_size", 20)
 	header.add_child(b)
-	var t: Label = m._label(title, 32, UiKit.GOLD, HORIZONTAL_ALIGNMENT_CENTER, true)
-	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(t)
+	var sign_board := PanelContainer.new()  # the title on its own wooden sign, off the busy sky
+	sign_board.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.25, 0.15, 0.08, 0.94), Color("c99a2c"), 3, 18))
+	sign_board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var t: Label = m._label(title, 28, UiKit.GOLD, HORIZONTAL_ALIGNMENT_CENTER, true, false)
+	sign_board.add_child(t)
+	header.add_child(sign_board)
 	var gap := Control.new()  # keeps the title centered
 	gap.custom_minimum_size = Vector2(110, 0)
 	header.add_child(gap)
 	box.add_child(header)
+
+
+## The card's picture on a small parchment tile, so a list of cards can be read at a glance.
+func _card_picture(id: String) -> Control:
+	var tile := Control.new()
+	tile.custom_minimum_size = Vector2(86, 46)
+	tile.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tile.draw.connect(func() -> void:
+		BakedArt.draw(tile, "thumb:" + id, Vector2.ZERO, Rect2(Vector2.ZERO, tile.custom_minimum_size), func(item: CanvasItem, at: Vector2) -> void:
+			var back := StyleBoxFlat.new()
+			back.bg_color = UiKit.PARCHMENT
+			back.set_corner_radius_all(9)
+			back.set_border_width_all(2)
+			back.border_color = Color("3a1f12")
+			item.draw_style_box(back, Rect2(at, tile.custom_minimum_size))
+			item.draw_set_transform(at + Vector2(3.0, 6.0), 0.0, Vector2(0.62, 0.62))
+			UiKit.draw_card_icon(item, Rect2(Vector2(4, 0), Vector2(120, 52)), GameData.cards[id])
+			item.draw_set_transform(Vector2.ZERO)))
+	return tile
 
 
 ## A small pill with a coin or pearl icon and a number.
@@ -65,13 +88,9 @@ func _currency_chip(kind: String, value: int) -> Control:
 		chip.draw_style_box(UiKit.panel_style(Color(0.2, 0.12, 0.07, 0.9), Color("a8743f"), 3, 16), Rect2(Vector2.ZERO, chip.size))
 		var c := Vector2(26, chip.size.y / 2.0)
 		if kind == "pearls":
-			chip.draw_circle(c, 11.0, Color("f4eef8"))
-			chip.draw_circle(c + Vector2(-3, -3), 4.0, Color(1, 1, 1, 0.9))
-			chip.draw_arc(c, 11.0, 0.0, TAU, 18, Color("b9a9c9"), 2.0)
+			DecoArt.pearl(chip, c, 11.0)
 		else:
-			chip.draw_circle(c, 12.0, Color("c88a1e"))
-			chip.draw_circle(c, 9.5, UiKit.GOLD)
-			chip.draw_arc(c, 6.0, 0.0, TAU, 14, Color("c88a1e"), 2.0)
+			DecoArt.doubloon(chip, c, 12.0)
 		var f := UiKit.bold_font()
 		var txt := str(value)
 		chip.draw_string_outline(f, Vector2(48, 31), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 6, Color(0, 0, 0, 0.7))
@@ -455,14 +474,13 @@ func show_opening(back: Callable = Callable()) -> void:
 		holder.add_child(cv)
 		var back_face := Panel.new()
 		var rc: Color = UiKit.RARITY_COLORS[str(entry_card["rarity"])]
-		back_face.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.2, 0.12, 0.07), rc, 5, 14))
+		back_face.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+		back_face.draw.connect(func() -> void:
+			BakedArt.draw(back_face, "back:%s:%dx%d" % [rc.to_html(), int(back_face.size.x), int(back_face.size.y)], Vector2.ZERO,
+				Rect2(Vector2.ZERO, back_face.size), func(item: CanvasItem, at: Vector2) -> void: DecoArt.card_back(item, Rect2(at, back_face.size), rc)))
 		back_face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		back_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		holder.add_child(back_face)
-		var q: Label = m._label("?", 64, rc, HORIZONTAL_ALIGNMENT_CENTER, true)
-		q.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		q.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		back_face.add_child(q)
 		var info: Label = m._label(" ", 14, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true)
 		info.custom_minimum_size = Vector2(CARD_W, 22)
 		info.modulate.a = 0.0
@@ -934,6 +952,7 @@ func show_market(back: Callable = Callable()) -> void:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
 		panel.add_child(row)
+		row.add_child(_card_picture(id))
 		var info := VBoxContainer.new()
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info.add_theme_constant_override("separation", 0)

@@ -489,11 +489,9 @@ func _draw() -> void:
 	var origin := _origin(cs)
 	# Wooden tray behind the picture so bright blocks read against the beach.
 	var tray := Rect2(origin, Vector2(bd.w, bd.h) * cs).grow(10.0)
-	_style.bg_color = Color(0.25, 0.16, 0.1, 0.86)
-	_style.set_corner_radius_all(24)
-	_style.set_border_width_all(5)
-	_style.border_color = Color("8a5a30")
-	_style.draw(get_canvas_item(), tray)
+	var frame_size := tray.size
+	BakedArt.draw(self, "frame:%d:%d" % [int(frame_size.x), int(frame_size.y)], tray.position, Rect2(Vector2(-10, -10), frame_size + Vector2(20, 20)),
+		func(item: CanvasItem, at: Vector2) -> void: DecoArt.board_frame(item, Rect2(at, frame_size)))
 	_style.set_border_width_all(0)
 	# All tiles first, then all barrels: barrels come from one atlas, so drawn together they are one draw call.
 	var barrels: Array = []  # rect, color

@@ -62,6 +62,9 @@ func _draw_art() -> void:
 	_art.draw_set_transform(Vector2(PAD_X, PAD_UP))
 	DeckArt.draw_masts(_art, w, 0.0, minf(top_y, 420.0))
 	DeckArt.draw_deck(_art, Rect2(-PAD_X, 0.0, width, _art.size.y - PAD_UP), 0.0)
+	# Things hung on the ship's side, near the edges where the cannon and the cannonballs leave room.
+	DecoArt.life_ring(_art, Vector2(w * 0.955, DeckArt.WALL_H * 0.52), 17.0)
+	DecoArt.rope_coil(_art, Vector2(w * 0.84, DeckArt.WALL_H * 0.5), 14.0)
 	_art.draw_set_transform(Vector2.ZERO)
 
 

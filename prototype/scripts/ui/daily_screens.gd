@@ -75,7 +75,7 @@ func show_start() -> void:
 	var paid := not entry.is_empty() and bool(entry["paid"])
 	chips.add_child(_chip("REWARD", "claimed" if paid else str(DailyHaul.REWARD), UiKit.GOLD))
 	inner.add_child(chips)
-	box.add_child(m._spacer())
+	box.add_child(ResultArt.new(true))  # the haul waiting; it draws nothing when the screen is short
 	box.add_child(m._button("Play today's haul" if entry.is_empty() else "Try for a better score", func() -> void: m._begin_daily(date)))
 	if not entry.is_empty():
 		box.add_child(m._button("Share first try", func() -> void: _share(date), Color("2a9d8f")))
