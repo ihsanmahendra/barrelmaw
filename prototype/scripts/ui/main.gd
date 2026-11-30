@@ -2271,8 +2271,10 @@ func _options_show(view: String) -> void:
 	inner.add_child(music_btn)
 	inner.add_child(_symbols_button())
 	inner.add_child(_button("How to play", func() -> void: _options_show("howto"), Color("3a6ea5")))
-	var again := "Restart practice" if tutorial else ("Restart (costs a heart)" if _voyage_step >= 0 else "Restart stage")
-	inner.add_child(_button(again, _options_restart, WOOD))
+	if _voyage_step >= 0:
+		inner.add_child(_voyage_restart_button())
+	else:
+		inner.add_child(_button("Restart practice" if tutorial else "Restart stage", _options_restart, WOOD))
 	var quit := _button("Quit to menu" if tutorial or _daily_date != "" else ("Quit to the voyage" if _voyage_step >= 0 else "Quit to map"), func() -> void: pass, WOOD)
 	quit.pressed.connect(func() -> void:
 		if not _quit_armed:
@@ -2283,6 +2285,26 @@ func _options_show(view: String) -> void:
 		else:
 			_options_quit())
 	inner.add_child(quit)
+
+
+## Restarting a voyage stage spends a heart, so it takes two taps. With no heart left there is nothing to
+## restart with, and the button must not throw away the battle on the screen.
+func _voyage_restart_button() -> Button:
+	var again := _button("Restart (costs a heart)", func() -> void: pass, WOOD)
+	again.name = "voyage_restart"
+	if int(SaveData.voyage_now()["hearts"]) <= 0:
+		again.text = "No heart to restart"
+		again.disabled = true
+		return again
+	var armed := [false]
+	again.pressed.connect(func() -> void:
+		if not armed[0]:
+			armed[0] = true
+			again.text = "Tap again: spends a heart"
+			_set_button_color(again, Color("d62839"))
+		else:
+			_options_restart())
+	return again
 
 
 func _options_restart() -> void:

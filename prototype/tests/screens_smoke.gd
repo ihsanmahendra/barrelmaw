@@ -79,6 +79,7 @@ func _initialize() -> void:
 	await process_frame
 	await process_frame
 	check(main._intro_open == null, "the rule is explained only once")
+	await _check_voyage_restart(main)
 	main.show_menu()
 	await process_frame
 	# Open a chest and let the reveal run on its own (--auto-tap is read from the command line).
@@ -587,3 +588,26 @@ func _last_shot(main: Control) -> void:
 	check(main._offer == null, "no offer once the day's shot is used")
 	main.show_menu()
 	await process_frame
+
+
+## Restart in a Weekly Voyage spends a heart: it takes two taps, and with no heart left it does nothing.
+func _check_voyage_restart(main: Control) -> void:
+	main._begin_voyage()
+	await process_frame
+	var hearts := int(SaveData.voyage_now()["hearts"])
+	var battle: Battle = main.battle
+	main._open_options()
+	await process_frame
+	var again: Button = main.options_layer.find_child("voyage_restart", true, false)
+	again.pressed.emit()
+	check(main.battle == battle and int(SaveData.voyage_now()["hearts"]) == hearts, "one tap does not restart a voyage stage")
+	again.pressed.emit()
+	await process_frame
+	check(main.battle != battle and int(SaveData.voyage_now()["hearts"]) == hearts - 1, "the second tap restarts and spends a heart")
+	SaveData.voyage_now()["hearts"] = 0
+	main._open_options()
+	await process_frame
+	again = main.options_layer.find_child("voyage_restart", true, false)
+	check(again.disabled, "no restart without a heart")
+	main._close_options()
+
