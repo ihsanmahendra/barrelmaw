@@ -15,6 +15,7 @@ func _init() -> void:
 	GameData.ensure_loaded()
 	test_art_import()
 	test_effect_spacing()
+	test_chest_shapes()
 	test_data()
 	test_cards()
 	test_tutorial_script()
@@ -73,6 +74,20 @@ func test_effect_spacing() -> void:
 
 
 ## Barrels are drawn much smaller than their pictures, so they need mipmaps or they shimmer.
+func test_chest_shapes() -> void:
+	# A rounded box whose corners meet (the iron chest's corner plates on a small chest, as on the map) still
+	# fills. Repeated points once made the triangulation fail, so the plates were not drawn.
+	var failed: Array = []
+	for i in range(40, 641):
+		var w := i * 0.5
+		for at in [Vector2.ZERO, Vector2(62, 86), Vector2(330.5, 12873.3)]:
+			var plate := Rect2(at + Vector2(-w * 0.51, w * 0.27), Vector2(w * 0.1, w * 0.16))
+			if Geometry2D.triangulate_polygon(ChestArt._rrect(plate, 3.0, 3)).is_empty():
+				failed.append(w)
+				break
+	check(failed.is_empty(), "chest corner plates do not fill at widths %s" % str(failed))
+
+
 func test_art_import() -> void:
 	for n in ["barrel", "barrel_atlas"]:
 		var tex: Texture2D = load("res://assets/art/%s.png" % n)
