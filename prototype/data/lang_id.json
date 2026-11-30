@@ -397,6 +397,8 @@
   "Back to the voyage": "Kembali ke pelayaran",
   "Voyage %d/%d  -  %s": "Pelayaran %d/%d  -  %s",
   "Restart (costs a heart)": "Ulangi (makan 1 nyawa)",
+  "No heart to restart": "Tidak ada nyawa untuk mengulang",
+  "Tap again: spends a heart": "Ketuk lagi: makan 1 nyawa",
   "Quit to the voyage": "Keluar ke pelayaran",
   "makes %d bomb%s": "jadikan %d bom%s",
   "turns %d plain": "%d jadi tong biasa",
