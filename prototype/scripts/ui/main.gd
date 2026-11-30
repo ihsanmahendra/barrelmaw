@@ -1220,12 +1220,12 @@ func _build_battle_screen(title: String) -> void:
 	var hint_row := HBoxContainer.new()
 	hint_row.add_theme_constant_override("separation", 4)
 	_hint_symbol = Control.new()
-	_hint_symbol.custom_minimum_size = Vector2(26, 26)
+	_hint_symbol.custom_minimum_size = Vector2(20, 24)
 	_hint_symbol.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_hint_symbol.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hint_symbol.visible = false
 	var symbol_box := _hint_symbol
-	_hint_symbol.draw.connect(func() -> void: ColorSymbols.draw(symbol_box, _hint_letter, symbol_box.size / 2.0, 10.0))
+	_hint_symbol.draw.connect(func() -> void: ColorSymbols.draw(symbol_box, _hint_letter, symbol_box.size / 2.0, 8.0))
 	hint_row.add_child(_hint_symbol)
 	hint_row.add_child(hint_label)
 	hint_panel.add_child(hint_row)
@@ -1326,6 +1326,8 @@ func _set_hint_symbol(shown: Battle) -> void:
 			and not bool(shown.queue[0].get("wild", false)):
 		_hint_letter = shown.queue[0]["color"]
 	_hint_symbol.visible = _hint_letter != ""
+	# The picture takes room from the words: a smaller print keeps the hint on two lines.
+	hint_label.add_theme_font_size_override("font_size", 14 if _hint_symbol.visible else 16)
 	_hint_symbol.queue_redraw()
 
 
