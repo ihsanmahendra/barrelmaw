@@ -129,7 +129,7 @@ static func _whale(c: CanvasItem, p: Vector2, t: float, light: Color) -> void:
 	c.draw_circle(q + Vector2(-17, -1), 3.2, OUT * light, true, -1.0, true)
 	c.draw_circle(q + Vector2(-18, -2), 1.1, Color.WHITE * light, true, -1.0, true)
 	_foam(c, q + Vector2(0, 8), 42.0, t, light)
-	var spout := fposmod(t * 0.45, 1.0)
+	var spout := fposmod(t * 0.45 + 0.6, 1.0)  # the still picture (t = 0) shows the spray spread, not one white ball
 	for i in 5:  # a puff of spray
 		var side := float(i - 2)
 		var at := q + Vector2(2.0 + side * 9.0 * spout, -16.0 - 20.0 * spout + absf(side) * 6.0 * spout)

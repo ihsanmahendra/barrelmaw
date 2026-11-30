@@ -395,8 +395,8 @@ func _draw_island(i: int) -> void:
 		if Stages.is_night(i):  # a warm glow from the island's own lights, and moonlit colors
 			var gp := p + Vector2(0, -s.y * 0.1)
 			var glow := night_glow_radius(s.x)
-			for gi in 3:
-				_disc(self, gp, glow * (1.0 - 0.23 * gi), Color(1.0, 0.78, 0.4, 0.05 + 0.03 * gi))
+			# One soft light: stacked flat discs read as pale rings lying over the island and the sea.
+			draw_texture_rect(DecoArt.glow(), Rect2(gp - Vector2(glow, glow), Vector2(glow, glow) * 2.0), false, Color(1.0, 0.78, 0.4, 0.2))
 		var tint := Color(0.7, 0.78, 1.0) if Stages.is_night(i) else Color.WHITE
 		if mirrored:  # a negative width flips the picture
 			draw_texture_rect(tex, Rect2(pos, Vector2(-s.x, s.y)), false, tint)
